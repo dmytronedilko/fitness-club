@@ -45,6 +45,60 @@ services:
     stop_grace_period: 60s
     volumes:
     - ./runtime/faults:/faults
+  external-sim:
+    build: *id001
+    command:
+    - node
+    - simulator.mjs
+    depends_on:
+      migrate: *id002
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      KAFKA_BROKER: kafka:9092
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      SIM_503_RATE: ${SIM_503_RATE:-0.02}
+      SIM_MAX_MS: ${SIM_MAX_MS:-4000}
+      SIM_MIN_MS: ${SIM_MIN_MS:-1000}
+      SIM_REJECT_RATE: ${SIM_REJECT_RATE:-0.10}
+      SIM_SEED: ${SIM_SEED:-fitness}
+      SIM_UNAVAILABLE_MS: ${SIM_UNAVAILABLE_MS:-0}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8091:8091
+    restart: unless-stopped
+    stop_grace_period: 60s
+  kafka:
+    environment:
+      CLUSTER_ID: PUI8UGPZRXilRiCwe_qe_w
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+      KAFKA_NODE_ID: 1
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+    healthcheck:
+      interval: 5s
+      retries: 30
+      test:
+      - CMD-SHELL
+      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null
+      timeout: 8s
+    image: apache/kafka:3.9.1
+    volumes:
+    - events:/tmp/kraft-combined-logs
   migrate:
     command:
     - sh
@@ -86,6 +140,57 @@ services:
     image: postgres:17-alpine
     volumes:
     - database:/var/lib/postgresql/data
+  publisher:
+    build: *id001
+    command:
+    - node
+    - services.mjs
+    - publisher
+    depends_on:
+      migrate: *id002
+      topics: &id004
+        condition: service_completed_successfully
+    environment: &id003
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      KAFKA_BROKER: kafka:9092
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    restart: unless-stopped
+    stop_grace_period: 60s
+    volumes:
+    - ./runtime/faults:/faults
+  topics:
+    build: *id001
+    command:
+    - node
+    - services.mjs
+    - topics
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment: *id003
+    image: fitness-club-node:local
+    restart: 'no'
+    stop_grace_period: 60s
+  worker:
+    build: *id001
+    command:
+    - node
+    - services.mjs
+    - worker
+    depends_on:
+      migrate: *id002
+      topics: *id004
+    environment: *id003
+    image: fitness-club-node:local
+    restart: unless-stopped
+    stop_grace_period: 60s
+    volumes:
+    - ./runtime/faults:/faults
 volumes:
   database: null
   events: null

@@ -1,3 +1,4 @@
+import { traces } from './events.mjs';
 import { verifySession } from './jwt.mjs';
 import pg from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
@@ -81,14 +82,14 @@ export function fault(name) {
   process.kill(process.pid, 'SIGKILL');
 }
 export async function outbox(client, type, entity, version, data, topic = 'domain-events', id = randomUUID()) {
-  const event = { id, type, entity_id: entity, version, event_time: new Date().toISOString(), data };
+  const event = { id, type, entity_id: entity, version, event_time: new Date().toISOString(), data, traceparent:traces.getStore()?.traceparent };
   await client.query('INSERT INTO outbox(id,topic,entity_id,payload) VALUES ($1,$2,$3,$4)', [id, topic, entity, event]);
   return event;
 }
 export async function notify(client, member, type, data, id = randomUUID()) {
   // Commit positions in order for each recipient, even across different app instances.
   await client.query('SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE', [member]);
-  const payload = { id, type, ...data };
+  const payload = { id, type, ...data, traceparent:traces.getStore()?.traceparent };
   const row = await one(client, `INSERT INTO notifications(member_id,event_id,payload)
     VALUES ($1,$2,$3) ON CONFLICT(event_id) DO NOTHING RETURNING position`, [member, id, payload]);
   if (row) await outbox(client, type, member, 1, { ...payload, member_id: member, position: row.position }, 'notifications', id + ':notify');

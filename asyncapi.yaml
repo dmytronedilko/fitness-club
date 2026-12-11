@@ -1,0 +1,72 @@
+asyncapi: 3.0.0
+info:
+  title: Fitness Club Kafka
+  version: 2.0.0
+servers:
+  lab:
+    host: kafka:9092
+    protocol: kafka
+channels:
+  domain:
+    address: domain-events
+    messages:
+      domain: {$ref: '#/components/messages/CloudEvent'}
+  deadLetters:
+    address: domain-events.dlq
+    messages:
+      failure: {$ref: '#/components/messages/CloudEvent'}
+  notifications:
+    address: notifications
+    messages:
+      notification: {$ref: '#/components/messages/CloudEvent'}
+  entries:
+    address: entries
+    messages:
+      entry:
+        contentType: application/json
+        payload:
+          type: object
+          required: [event_id, club_id, member_id, direction, event_time]
+          properties:
+            event_id: {type: string}
+            club_id: {type: string}
+            member_id: {type: string}
+            direction: {enum: [in, out, watermark]}
+            event_time: {type: string, format: date-time}
+operations:
+  publishDomain:
+    action: send
+    channel: {$ref: '#/channels/domain'}
+  consumeDomain:
+    action: receive
+    channel: {$ref: '#/channels/domain'}
+  publishQuarantine:
+    action: send
+    channel: {$ref: '#/channels/deadLetters'}
+  receiveNotifications:
+    action: receive
+    channel: {$ref: '#/channels/notifications'}
+  streamEntries:
+    action: receive
+    channel: {$ref: '#/channels/entries'}
+components:
+  messages:
+    CloudEvent:
+      contentType: application/cloudevents+json
+      payload:
+        type: object
+        required: [specversion, id, source, type, data]
+        properties:
+          specversion: {const: '1.0'}
+          id: {type: string}
+          source: {const: 'urn:fitness-club'}
+          type: {type: string}
+          subject: {type: string}
+          time: {type: string, format: date-time}
+          traceparent: {type: string}
+          data:
+            type: object
+            properties:
+              entity_id: {type: string}
+              version: {type: integer}
+              payload: {type: object}

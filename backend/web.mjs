@@ -1,4 +1,5 @@
 import { consumeRequest } from './rate-limit.mjs';
+import { quarantineRoutes } from './quarantine.mjs';
 import { bookingIsOpen } from './rules.mjs';
 import { identityRoutes, issueSession } from './identity.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -188,6 +189,7 @@ export const webRoutes = [
     FROM gym_class c JOIN clubs cl ON cl.id=c.club_id JOIN members m ON m.id=c.trainer_id
     LEFT JOIN enrollment e ON e.class_id=c.id GROUP BY c.id,m.login,cl.name,cl.zone ORDER BY c.starts_at`) })],
   ...identityRoutes,
+  ...quarantineRoutes,
   ['POST','/v1/auth/login', async request => {
     validate(request.body,['login','password'],['token_format']);
     const { login,password,token_format='opaque' } = request.body;

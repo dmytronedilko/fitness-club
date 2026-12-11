@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { traceContext } from './rules.mjs';
+import { traces, traceFor } from './events.mjs';
 import { Controller, Get, Post, Patch, Delete, Req, Res, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
@@ -26,7 +26,7 @@ for(const [verb,path,handler] of entries){
   const name=verb+path;
   Object.defineProperty(ApiController.prototype,name,{value:async function(request,reply){
     if(dpc&&path!=='/health'&&path!=='/ready') serviceAuth(request);
-    const result=await handler(request,reply);
+    const result=await traces.run(request.trace,()=>handler(request,reply));
     if(reply.sent)return;
     if(result && typeof result.status==='number' && Object.hasOwn(result,'value')){
       reply.code(result.status).headers(result.headers??{}).send(result.value);
@@ -56,7 +56,7 @@ function problem(reply,status,detail){
   });
 }
 server.addHook('onRequest',async(request,reply)=>{
-  request.trace=traceContext(request.headers.traceparent);
+  request.trace=traceFor(request.headers.traceparent);
   reply.header('X-Request-ID',request.id).header('X-Instance',instance);
   const from=request.headers.origin;
   if(from===origin){
