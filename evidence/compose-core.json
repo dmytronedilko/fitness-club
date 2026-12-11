@@ -1,0 +1,105 @@
+[
+  {
+    "scenario": "web",
+    "instances": [
+      "app-a",
+      "app-b"
+    ],
+    "transitions": [
+      "enrolled",
+      "waiting",
+      "offered",
+      "enrolled",
+      "cancelled"
+    ],
+    "operation": "succeeded",
+    "gateways": [
+      "gateway-a",
+      "gateway-b"
+    ]
+  },
+  {
+    "scenario": "batch",
+    "rows": 600,
+    "groups": 160,
+    "share": 0.3,
+    "query_ms": 11468.587806000016
+  },
+  {
+    "scenario": "coordinator",
+    "before": {
+      "role": "seat-distributor",
+      "generation": "2",
+      "owner": "coordinator-b"
+    },
+    "after": {
+      "role": "seat-distributor",
+      "generation": "4",
+      "owner": "coordinator-a"
+    },
+    "msFromPause": 5437.134751999998
+  },
+  {
+    "scenario": "entries",
+    "joined": [
+      "done",
+      "rejected"
+    ],
+    "insideAfterExit": 0,
+    "computeWorkers": [
+      1,
+      2,
+      4
+    ]
+  },
+  {
+    "scenario": "stream",
+    "dataset": [
+      {
+        "event_id": "prefix-1796955300000-a",
+        "member_id": "ana",
+        "club_id": "recovery-d340e957",
+        "direction": "in",
+        "event_time": "2026-12-11T02:16:00.000Z"
+      },
+      {
+        "event_id": "prefix-1796955300000-b",
+        "member_id": "ana",
+        "club_id": "recovery-d340e957",
+        "direction": "out",
+        "event_time": "2026-12-11T02:29:00.000Z"
+      },
+      {
+        "event_id": "prefix-1796955300000-c",
+        "member_id": "ana",
+        "club_id": "recovery-d340e957",
+        "direction": "in",
+        "event_time": "2026-12-11T02:30:00.000Z"
+      },
+      {
+        "event_id": "prefix-1796955300000-d",
+        "member_id": "ana",
+        "club_id": "recovery-d340e957",
+        "direction": "out",
+        "event_time": "2026-12-11T02:31:00.000Z"
+      }
+    ],
+    "windows": [
+      {
+        "club_id": "recovery-d340e957",
+        "window_start": "2026-12-11T02:15:00.000Z",
+        "window_end": "2026-12-11T02:30:00.000Z",
+        "ins": "1",
+        "outs": "1"
+      },
+      {
+        "club_id": "recovery-d340e957",
+        "window_start": "2026-12-11T02:30:00.000Z",
+        "window_end": "2026-12-11T02:45:00.000Z",
+        "ins": "1",
+        "outs": "1"
+      }
+    ],
+    "restarted": true
+  }
+]

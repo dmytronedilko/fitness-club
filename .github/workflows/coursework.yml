@@ -1,0 +1,88 @@
+name: Fitness club coursework
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the exact coursework commit
+        run: |
+          if [ "${#GITHUB_SHA}" = 64 ]; then
+            git init --object-format=sha256 .
+          else
+            git init .
+          fi
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix backend ci
+      - run: node --test backend/test/*.test.mjs
+      - run: npm --prefix frontend ci && npm --prefix frontend run build
+      - run: python3 scripts/dpc_lab01_condition.py && node scripts/dpc-lab01-queue.mjs
+      - run: python3 scripts/dpc_lab02_methods.py
+      - run: docker compose config --quiet
+  compose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    env:
+      SIM_REJECT_RATE: '0'
+      SIM_503_RATE: '0'
+      FAULTS: 'on'
+      STREAM_EXTENSIONS: 'off'
+    steps:
+      - name: Check out the exact coursework commit
+        run: |
+          if [ "${#GITHUB_SHA}" = 64 ]; then
+            git init --object-format=sha256 .
+          else
+            git init .
+          fi
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --depth=1 origin "$GITHUB_SHA"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm --prefix backend ci
+      - run: ./scripts/start.sh
+      - name: Wait for backend and both gateways
+        run: |
+          set -e
+          for url in http://localhost:8080/ready http://localhost:8084/ready http://localhost:8085/health http://localhost:8086/health; do
+            curl --retry 60 --retry-all-errors --retry-delay 2 --fail --silent --show-error "$url"
+          done
+      - name: Wait for Ray driver
+        run: |
+          for attempt in $(seq 1 30); do
+            if docker compose exec -T ray-driver python -c 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8090/health",timeout=2).close()'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Exercises and failures
+        run: |
+          set -o pipefail
+          mkdir -p ci-evidence
+          EVIDENCE_PATH=ci-evidence/compose.json node scripts/check.mjs all
+          node scripts/coursework-faults.mjs | tee ci-evidence/faults.jsonl
+          node scripts/dpc-lab06-history.mjs | tee ci-evidence/fencing.json
+          node scripts/gateway-load.mjs | tee ci-evidence/gateways.jsonl
+          node scripts/rollout.mjs | tee ci-evidence/rollout.json
+      - name: Capture diagnostics
+        if: always() && hashFiles('compose.yaml') != ''
+        run: |
+          mkdir -p ci-evidence
+          docker compose ps -a > ci-evidence/compose-ps.txt
+          docker compose logs --no-color > ci-evidence/compose-logs.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coursework-integration-evidence
+          path: ci-evidence/

@@ -149,3 +149,25 @@ EVIDENCE_PATH=evidence/compose-check.json node scripts/check.mjs all
 Підтверджено збірку Next.js, валідацію OpenAPI 3.1, перевірку конфігурації Docker Compose, SQL-міграції у PGlite, чисельний дослід і запуск NestJS. На двох локальних NestJS-екземплярах із PGlite перевірено вхід, запис і чергу, повтори, доступ, парне бронювання та симулятор списання. Локальний турнікет для залу місткості 1 дав done і rejected, після виходу заповненість повернулася до 0. [Журнал перевірок](evidence/http-local.json). Запуск усіх вузлів через Docker Desktop у середовищі підготовки потребує працездатного engine. Порогові вимірювання та відмови, для яких потрібен повний стенд, залишаються сценаріями перевірки. Kafka має одну репліку, Docker-томи і мережа моделюють один хост. Черга DPC у пам’яті підтримує планове завершення. Після жорсткого падіння стан відновлюється за зафіксованими ефектами, а прийняті запити без ефекту переходять у `failed`.
 
 Джерела реалізації: [NestJS](https://docs.nestjs.com/first-steps), [Spark Structured Streaming](https://spark.apache.org/docs/3.5.8/structured-streaming-programming-guide.html), [Ray retries](https://docs.ray.io/en/latest/core/fault-tolerance/tasks.html), дві додані методички 2026 року, §2 і картки C06.
+
+## Розширення методичок і докази
+
+| Робота | Додані механізми | Команди для спостережень |
+|---|---|---|
+| Web 1 | Окремий Python-клієнт, часова функція з параметром now, тести переходу дати та Trace Context. | `python3 scripts/web-client.py`, `node --test backend/test/web-lab01.test.mjs`. |
+| Web 2 | Спільний ліміт 120 змін за хвилину на профіль, PATCH з If-Match, умовний UPDATE і блокування в порівняльному досліді. | `scripts/web-lab02-lock-comparison.mjs` з DATABASE_URL, `docker compose exec -T postgres psql -U fitness -d fitness < scripts/web-lab02-query-plan.sql`. |
+| Web 3 | Спільний ліміт входу, відкличний JWT, OIDC PKCE та Keycloak. | `docker compose -f compose.yaml -f infra/compose.oidc.yaml up -d --build`. Для кнопки входу запустіть Next.js із NEXT_PUBLIC_OIDC=on. Для JWT задайте серверу SESSION_JWT_SECRET довжиною щонайменше 32 символи, під час входу передайте token_format=jwt, перевірте /v1/me до та після logout. |
+| Web 4 | CloudEvents і AsyncAPI, наскрізний traceparent, стійкий лічильник спроб, карантин та повтор за тим самим ID. | [AsyncAPI](asyncapi.yaml), `GET /v1/quarantine`, `POST /v1/quarantine/{id}/replay` під обліковим записом тренера. |
+| Web 5 | Оренди шлюзів, адресація, присутність, SSE, термін зберігання та 410 для застарілої позиції. | `node scripts/gateway-load.mjs 20 100`. Той самий тест після зупинки одного шлюзу перевіряє нове розміщення підключень. SSE приймає Bearer і Last-Event-ID на /v1/me/notifications/sse. NOTIFICATION_RETENTION_SECONDS задає термін історії. |
+| Web 6 | Конфігураційний сервіс, канарковий розподіл та план повернення. | [Сценарій оновлення](docs/adr/web-lab06-rollout.md). |
+| DPC 1 | Асинхронна модель, потоки та процеси на одному навантаженні, обмежена черга на умовних змінних і вимірювання закону Літтла. | `node scripts/dpc-lab01-queue.mjs`, `python3 scripts/dpc_lab01_condition.py`, VERIFY_MODEL=async/threads/processes з ENTRY_MODE=local. |
+| DPC 2 | Монте-Карло неявок, Річардсон, статичний і динамічний розподіл, парне сумування, паралельні фрагменти гістограми. | `python3 scripts/dpc_lab02_methods.py`, [результати](evidence/dpc-lab02-methods.json). В API compute: schedule=static/dynamic; у histogram: workers=1/2/4. |
+| DPC 3 | Ray actor і task, окремий сценарій зворотного тиску, інтеграл на кількох Ray-виконавцях. | `./scripts/dpc-lab03-compare.sh`, POST /v1/compute з engine=ray, workers=4, async=false. |
+| DPC 4 | Broadcast і shuffle join, Spark AQE та соління, фізичний план і метрики стадій, публікація вказівника в транзакції. | `node scripts/dpc-lab04-spark.mjs`, GET /v1/reports/main/published. Параметри refresh керують часткою гарячого ключа, кількістю частин і різновидом join. |
+| DPC 5 | П’ятихвилинний профіль, окремий стан відвідувань із тайм-аутом 10 хвилин і фіксацією мікропакетів. | /v1/panel/short і /v1/panel/sessions, STREAM_EXTENSIONS=on. Для основного сценарію також використовується `node scripts/check.mjs stream`. |
+| DPC 6 | Lamport clock, аудит свідка лінеаризації й розгортання Swarm на кількох вузлах. | `node scripts/dpc-lab06-history.mjs`, [ADR](docs/adr/dpc-lab06-fencing.md) і [стенд Swarm](docs/swarm.md). |
+
+Набір GitHub Actions збирає програми, запускає модульні тести й відтворює інтеграційні сценарії на Linux. Виміри реальних машин Swarm виконуються окремо на наданому кластері. Локальні порівняння й вимірювання зберігаються в evidence, а логи запуску CI додаються як артефакти відповідного run.
+
+
+Базовий запуск на Linux підтвердив запис через два екземпляри, сповіщення через два шлюзи, done/rejected через Ray, 160 груп Spark для 600 рядків, перехід ролі etcd і відновлення потокових вікон з checkpoint. [Запис вимірів](evidence/compose-core.json) з [прогону GitHub Actions](https://github.com/dmytronedilko/fitness-club/actions/runs/48687813672). Сценарії керованих відмов перевіряються окремо в тому самому workflow.

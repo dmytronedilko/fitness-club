@@ -79,7 +79,8 @@ export function fault(name) {
     throw error;
   }
   writeSync(2, JSON.stringify({ event: 'fault.hit', name, instance: env.INSTANCE }) + '\n');
-  process.kill(process.pid, 'SIGKILL');
+  // Self-signals such as SIGKILL can be ignored when Node is container PID 1.
+  process.exit(87);
 }
 export async function outbox(client, type, entity, version, data, topic = 'domain-events', id = randomUUID()) {
   const event = { id, type, entity_id: entity, version, event_time: new Date().toISOString(), data, traceparent:traces.getStore()?.traceparent };

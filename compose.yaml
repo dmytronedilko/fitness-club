@@ -1,464 +1,217 @@
 name: fitness-club
+x-env: &env
+  DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+  APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+  SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+  KAFKA_BROKER: kafka:9092
+  FAULTS: ${FAULTS:-off}
+  SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+  TRUST_PROXY_HOPS: 1
+x-db-dependency: &migrated
+  migrate: {condition: service_completed_successfully}
+x-node: &node
+  build: {context: ., dockerfile: backend/Dockerfile}
+  image: fitness-club-node:local
+  restart: unless-stopped
+  stop_grace_period: 60s
+  depends_on: *migrated
+  environment: *env
+x-messaging: &messaging
+  <<: *node
+  depends_on:
+    <<: *migrated
+    topics: {condition: service_completed_successfully}
+x-ray: &ray
+  image: rayproject/ray:2.49.2-py311-cpu
+  shm_size: 512m
+  restart: unless-stopped
+  environment:
+    SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+    FAULTS: ${FAULTS:-off}
+    RAY_ENTRY_MODEL: ${RAY_ENTRY_MODEL:-task}
+    PYTHONPATH: /analytics
+  volumes: [./analytics/ray_driver.py:/analytics/ray_driver.py:ro, ./backend/integrate.py:/analytics/integrate.py:ro, ./runtime/faults:/faults]
+x-spark: &spark
+  build: {context: ., dockerfile: analytics/Dockerfile.spark}
+  image: fitness-club-spark:local
+  restart: unless-stopped
+  environment:
+    DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+    KAFKA_BROKER: kafka:9092
+    WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
+    STREAM_EXTENSIONS: ${STREAM_EXTENSIONS:-on}
+  volumes: [analytics:/data, checkpoints:/checkpoint]
 services:
-  api:
-    build: &id001
-      context: .
-      dockerfile: backend/Dockerfile
+  postgres:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: fitness, POSTGRES_PASSWORD: fitness, POSTGRES_DB: fitness}
+    volumes: [database:/var/lib/postgresql/data]
+    healthcheck: {test: [CMD-SHELL, 'pg_isready -U fitness -d fitness'], interval: 2s, timeout: 2s, retries: 30}
+  migrate:
+    image: postgres:17-alpine
     depends_on:
-      migrate: &id002
-        condition: service_completed_successfully
-    environment:
-      APP_MODE: dpc
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      DEMO_UNSAFE_ENTRY: ${DEMO_UNSAFE_ENTRY:-off}
-      ENTRY_MODE: ${ENTRY_MODE:-ray}
-      FAULTS: ${FAULTS:-off}
-      INSTANCE: api
-      IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-4}
-      KAFKA_BROKER: kafka:9092
-      QUEUE_CAPACITY: ${QUEUE_CAPACITY:-16}
-      RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-      VERIFY_MODEL: ${VERIFY_MODEL:-async}
-      VERIFY_MS: ${VERIFY_MS:-}
-      WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
-      WORKERS: ${WORKERS:-4}
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8084:8080
-    restart: unless-stopped
-    stop_grace_period: 60s
-  app-a:
-    build: *id001
-    depends_on:
-      migrate: *id002
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      INSTANCE: app-a
-      KAFKA_BROKER: kafka:9092
-      PAIR_BOOKING: ${PAIR_BOOKING_A:-off}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8082:8080
-    restart: unless-stopped
-    stop_grace_period: 60s
-    volumes:
-    - ./runtime/faults:/faults
-  app-b:
-    build: *id001
-    depends_on:
-      migrate: *id002
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      INSTANCE: app-b
-      KAFKA_BROKER: kafka:9092
-      PAIR_BOOKING: ${PAIR_BOOKING_B:-off}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8083:8080
-    restart: unless-stopped
-    stop_grace_period: 60s
-    volumes:
-    - ./runtime/faults:/faults
-  external-sim:
-    build: *id001
-    command:
-    - node
-    - simulator.mjs
-    depends_on:
-      migrate: *id002
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      KAFKA_BROKER: kafka:9092
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      SIM_503_RATE: ${SIM_503_RATE:-0.02}
-      SIM_MAX_MS: ${SIM_MAX_MS:-4000}
-      SIM_MIN_MS: ${SIM_MIN_MS:-1000}
-      SIM_REJECT_RATE: ${SIM_REJECT_RATE:-0.10}
-      SIM_SEED: ${SIM_SEED:-fitness}
-      SIM_UNAVAILABLE_MS: ${SIM_UNAVAILABLE_MS:-0}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8091:8091
-    restart: unless-stopped
-    stop_grace_period: 60s
-  gateway-a:
-    build: *id001
-    command:
-    - node
-    - gateway.mjs
-    depends_on:
-      migrate: *id002
-      topics: &id003
-        condition: service_completed_successfully
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      INSTANCE: gateway-a
-      KAFKA_BROKER: kafka:9092
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8085:8080
-    restart: unless-stopped
-    stop_grace_period: 60s
-  gateway-b:
-    build: *id001
-    command:
-    - node
-    - gateway.mjs
-    depends_on:
-      migrate: *id002
-      topics: *id003
-    environment:
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      INSTANCE: gateway-b
-      KAFKA_BROKER: kafka:9092
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    ports:
-    - 127.0.0.1:8086:8080
-    restart: unless-stopped
-    stop_grace_period: 60s
+      postgres: {condition: service_healthy}
+    environment: {PGHOST: postgres, PGUSER: fitness, PGPASSWORD: fitness, PGDATABASE: fitness}
+    volumes: [./migrations:/migrations:ro, ./infra/migrate.sh:/migrate.sh:ro]
+    command: [sh, /migrate.sh]
   kafka:
+    image: apache/kafka:3.9.1
     environment:
       CLUSTER_ID: PUI8UGPZRXilRiCwe_qe_w
-      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
-      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
-      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
-      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
-      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
-      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
-      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
       KAFKA_NODE_ID: 1
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: INTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
       KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: [events:/var/lib/kafka/data]
     healthcheck:
+      test: [CMD-SHELL,'/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null']
       interval: 5s
-      retries: 30
-      test:
-      - CMD-SHELL
-      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null
       timeout: 8s
-    image: apache/kafka:3.9.1
-    volumes:
-    - events:/tmp/kraft-combined-logs
-  maintenance:
-    build: *id001
-    command:
-    - node
-    - services.mjs
-    - maintenance
-    depends_on:
-      migrate: *id002
-    environment: &id004
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      KAFKA_BROKER: kafka:9092
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
-    image: fitness-club-node:local
-    restart: unless-stopped
-    stop_grace_period: 60s
-  migrate:
-    command:
-    - sh
-    - /migrate.sh
-    depends_on:
-      postgres:
-        condition: service_healthy
-    environment:
-      PGDATABASE: fitness
-      PGHOST: postgres
-      PGPASSWORD: fitness
-      PGUSER: fitness
-    image: postgres:17-alpine
-    volumes:
-    - ./migrations:/migrations:ro
-    - ./infra/migrate.sh:/migrate.sh:ro
-  nginx:
-    depends_on:
-    - app-a
-    - app-b
-    - api
-    - gateway-a
-    - gateway-b
-    image: nginx:1.28-alpine
-    ports:
-    - 127.0.0.1:8080:80
-    restart: unless-stopped
-    volumes:
-    - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
-  postgres:
-    environment:
-      POSTGRES_DB: fitness
-      POSTGRES_PASSWORD: fitness
-      POSTGRES_USER: fitness
-    healthcheck:
-      interval: 2s
       retries: 30
-      test:
-      - CMD-SHELL
-      - pg_isready -U fitness -d fitness
-      timeout: 2s
-    image: postgres:17-alpine
-    volumes:
-    - database:/var/lib/postgresql/data
-  publisher:
-    build: *id001
-    command:
-    - node
-    - services.mjs
-    - publisher
-    depends_on:
-      migrate: *id002
-      topics: *id003
-    environment: *id004
-    image: fitness-club-node:local
-    restart: unless-stopped
-    stop_grace_period: 60s
-    volumes:
-    - ./runtime/faults:/faults
-  ray-driver:
-    command:
-    - python
-    - /analytics/ray_driver.py
-    depends_on:
-    - ray-head
-    - ray-worker
-    - ray-worker-2
-    - api
-    environment: &id005
-      FAULTS: ${FAULTS:-off}
-      RAY_ENTRY_MODEL: ${RAY_ENTRY_MODEL:-task}
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-    image: rayproject/ray:2.49.2-py311-cpu
-    restart: unless-stopped
-    shm_size: 512m
-    volumes: &id006
-    - ./analytics/ray_driver.py:/analytics/ray_driver.py:ro
-    - ./backend/integrate.py:/analytics/integrate.py:ro
-    - ./runtime/faults:/faults
-  ray-head:
-    command:
-    - ray
-    - start
-    - --head
-    - --port=6379
-    - --num-cpus=0
-    - --object-store-memory=120000000
-    - --include-dashboard=false
-    - --block
-    environment: *id005
-    image: rayproject/ray:2.49.2-py311-cpu
-    restart: unless-stopped
-    shm_size: 512m
-    volumes: *id006
-  ray-worker:
-    command:
-    - ray
-    - start
-    - --address=ray-head:6379
-    - --num-cpus=4
-    - --object-store-memory=120000000
-    - --block
-    depends_on:
-    - ray-head
-    environment: *id005
-    image: rayproject/ray:2.49.2-py311-cpu
-    restart: unless-stopped
-    shm_size: 512m
-    volumes: *id006
-  ray-worker-2:
-    command:
-    - ray
-    - start
-    - --address=ray-head:6379
-    - --num-cpus=2
-    - --object-store-memory=120000000
-    - --block
-    depends_on:
-    - ray-head
-    environment: *id005
-    image: rayproject/ray:2.49.2-py311-cpu
-    restart: unless-stopped
-    shm_size: 512m
-    volumes: *id006
-  spark-master:
-    build: &id007
-      context: .
-      dockerfile: analytics/Dockerfile.spark
-    command:
-    - /opt/spark/bin/spark-class
-    - org.apache.spark.deploy.master.Master
-    - --host
-    - spark-master
-    - --port
-    - '7077'
-    environment: &id008
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      KAFKA_BROKER: kafka:9092
-      STREAM_EXTENSIONS: ${STREAM_EXTENSIONS:-on}
-      WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
-    image: fitness-club-spark:local
-    restart: unless-stopped
-    volumes: &id009
-    - analytics:/data
-    - checkpoints:/checkpoint
-  spark-report:
-    build: *id007
-    command:
-    - /opt/spark/bin/spark-submit
-    - --master
-    - spark://spark-master:7077
-    - --conf
-    - spark.driver.host=spark-report
-    - --conf
-    - spark.cores.max=2
-    - --conf
-    - spark.executor.cores=1
-    - --conf
-    - spark.executor.memory=768m
-    - --conf
-    - spark.sql.shuffle.partitions=8
-    - /analytics/batch.py
-    depends_on:
-      migrate: *id002
-      spark-worker-1:
-        condition: service_started
-      spark-worker-2:
-        condition: service_started
-    environment: *id008
-    image: fitness-club-spark:local
-    restart: unless-stopped
-    volumes: *id009
-  spark-worker-1:
-    build: *id007
-    command:
-    - /opt/spark/bin/spark-class
-    - org.apache.spark.deploy.worker.Worker
-    - --cores
-    - '2'
-    - --memory
-    - 2g
-    - spark://spark-master:7077
-    depends_on:
-    - spark-master
-    environment: *id008
-    image: fitness-club-spark:local
-    restart: unless-stopped
-    volumes: *id009
-  spark-worker-2:
-    build: *id007
-    command:
-    - /opt/spark/bin/spark-class
-    - org.apache.spark.deploy.worker.Worker
-    - --cores
-    - '2'
-    - --memory
-    - 2g
-    - spark://spark-master:7077
-    depends_on:
-    - spark-master
-    environment: *id008
-    image: fitness-club-spark:local
-    restart: unless-stopped
-    volumes: *id009
-  stream:
-    build: *id007
-    command:
-    - /opt/spark/bin/spark-submit
-    - --master
-    - spark://spark-master:7077
-    - --packages
-    - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.8
-    - --conf
-    - spark.jars.ivy=/ivy
-    - --conf
-    - spark.driver.host=stream
-    - --conf
-    - spark.cores.max=2
-    - --conf
-    - spark.executor.cores=1
-    - --conf
-    - spark.executor.memory=768m
-    - --conf
-    - spark.sql.shuffle.partitions=2
-    - /analytics/stream.py
-    depends_on:
-      migrate: *id002
-      spark-worker-1:
-        condition: service_started
-      spark-worker-2:
-        condition: service_started
-      topics:
-        condition: service_completed_successfully
-    environment: *id008
-    image: fitness-club-spark:local
-    restart: unless-stopped
-    volumes: *id009
   topics:
-    build: *id001
-    command:
-    - node
-    - services.mjs
-    - topics
-    depends_on:
-      kafka:
-        condition: service_healthy
-    environment: *id004
-    image: fitness-club-node:local
+    <<: *node
     restart: 'no'
-    stop_grace_period: 60s
-  worker:
-    build: *id001
-    command:
-    - node
-    - services.mjs
-    - worker
+    command: [node, services.mjs, topics]
     depends_on:
-      migrate: *id002
-      topics: *id003
-    environment: *id004
-    image: fitness-club-node:local
+      kafka: {condition: service_healthy}
+  app-a:
+    <<: *node
+    environment: {<<: *env, INSTANCE: app-a, PAIR_BOOKING: '${PAIR_BOOKING_A:-off}'}
+    volumes: [./runtime/faults:/faults]
+    ports: ['127.0.0.1:8082:8080']
+  app-b:
+    <<: *node
+    environment: {<<: *env, INSTANCE: app-b, PAIR_BOOKING: '${PAIR_BOOKING_B:-off}'}
+    volumes: [./runtime/faults:/faults]
+    ports: ['127.0.0.1:8083:8080']
+  api:
+    <<: *node
+    environment:
+      <<: *env
+      INSTANCE: api
+      APP_MODE: dpc
+      ENTRY_MODE: ${ENTRY_MODE:-ray}
+      QUEUE_CAPACITY: ${QUEUE_CAPACITY:-16}
+      WORKERS: ${WORKERS:-4}
+      IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-4}
+      VERIFY_MS: ${VERIFY_MS:-}
+      VERIFY_MODEL: ${VERIFY_MODEL:-async}
+      RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
+      DEMO_UNSAFE_ENTRY: ${DEMO_UNSAFE_ENTRY:-off}
+      WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
+    ports: ['127.0.0.1:8084:8080']
+  publisher:
+    <<: *messaging
+    command: [node, services.mjs, publisher]
+    volumes: [./runtime/faults:/faults]
+  worker:
+    <<: *messaging
+    command: [node, services.mjs, worker]
+    volumes: [./runtime/faults:/faults]
+  maintenance:
+    <<: *node
+    command: [node, services.mjs, maintenance]
+  external-sim:
+    <<: *node
+    command: [node, simulator.mjs]
+    environment:
+      <<: *env
+      SIM_MIN_MS: ${SIM_MIN_MS:-1000}
+      SIM_MAX_MS: ${SIM_MAX_MS:-4000}
+      SIM_REJECT_RATE: ${SIM_REJECT_RATE:-0.10}
+      SIM_503_RATE: ${SIM_503_RATE:-0.02}
+      SIM_SEED: ${SIM_SEED:-fitness}
+      SIM_UNAVAILABLE_MS: ${SIM_UNAVAILABLE_MS:-0}
+    ports: ['127.0.0.1:8091:8091']
+  gateway-a:
+    <<: *messaging
+    command: [node, gateway.mjs]
+    environment: {<<: *env, INSTANCE: gateway-a}
+    ports: ['127.0.0.1:8085:8080']
+  gateway-b:
+    <<: *messaging
+    command: [node, gateway.mjs]
+    environment: {<<: *env, INSTANCE: gateway-b}
+    ports: ['127.0.0.1:8086:8080']
+  nginx:
+    image: nginx:1.28-alpine
+    depends_on: [app-a, app-b, api, gateway-a, gateway-b]
+    ports: ['127.0.0.1:8080:80']
+    volumes: [./infra/nginx.conf:/etc/nginx/nginx.conf:ro]
     restart: unless-stopped
-    stop_grace_period: 60s
-    volumes:
-    - ./runtime/faults:/faults
+  ray-head:
+    <<: *ray
+    command: [ray, start, --head, --port=6379, --num-cpus=0, --object-store-memory=120000000, --include-dashboard=false, --block]
+  ray-worker:
+    <<: *ray
+    depends_on: [ray-head]
+    command: [ray, start, '--address=ray-head:6379', --num-cpus=4, --object-store-memory=120000000, --block]
+  ray-worker-2:
+    <<: *ray
+    depends_on: [ray-head]
+    command: [ray, start, '--address=ray-head:6379', --num-cpus=2, --object-store-memory=120000000, --block]
+  ray-driver:
+    <<: *ray
+    depends_on: [ray-head, ray-worker, ray-worker-2, api]
+    command: [sh, -ec, 'ray start --address=ray-head:6379 --num-cpus=0 --object-store-memory=120000000 && exec python /analytics/ray_driver.py']
+    healthcheck:
+      test: [CMD, python, '-c', 'from urllib.request import urlopen; urlopen("http://127.0.0.1:8090/health", timeout=2).close()']
+      interval: 5s
+      timeout: 4s
+      retries: 24
+  spark-master:
+    <<: *spark
+    command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.master.Master, --host, spark-master, --port, '7077']
+  spark-worker-1:
+    <<: *spark
+    depends_on: [spark-master]
+    command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.worker.Worker, --cores, '2', --memory, 2g, 'spark://spark-master:7077']
+  spark-worker-2:
+    <<: *spark
+    depends_on: [spark-master]
+    command: [/opt/spark/bin/spark-class, org.apache.spark.deploy.worker.Worker, --cores, '2', --memory, 2g, 'spark://spark-master:7077']
+  spark-report:
+    <<: *spark
+    depends_on:
+      <<: *migrated
+      spark-worker-1: {condition: service_started}
+      spark-worker-2: {condition: service_started}
+    command: [/opt/spark/bin/spark-submit, --master, 'spark://spark-master:7077', --conf, 'spark.driver.host=spark-report', --conf, 'spark.cores.max=2', --conf, 'spark.executor.cores=1', --conf, 'spark.executor.memory=768m', --conf, 'spark.sql.shuffle.partitions=8', /analytics/batch.py]
+  stream:
+    <<: *spark
+    depends_on:
+      <<: *migrated
+      topics: {condition: service_completed_successfully}
+      spark-worker-1: {condition: service_started}
+      spark-worker-2: {condition: service_started}
+    command: [/opt/spark/bin/spark-submit, --master, 'spark://spark-master:7077', --packages, 'org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.8', --conf, 'spark.jars.ivy=/ivy', --conf, 'spark.driver.host=stream', --conf, 'spark.cores.max=2', --conf, 'spark.executor.cores=1', --conf, 'spark.executor.memory=768m', --conf, 'spark.sql.shuffle.partitions=2', /analytics/stream.py]
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.21
+    command: [/usr/local/bin/etcd, '--listen-client-urls=http://0.0.0.0:2379', '--advertise-client-urls=http://etcd:2379', --data-dir=/etcd-data]
+    volumes: [leases:/etcd-data]
+    restart: unless-stopped
+  coordinator-a:
+    <<: *node
+    command: [node, coordinator.mjs]
+    environment: {<<: *env, INSTANCE: coordinator-a}
+  coordinator-b:
+    <<: *node
+    command: [node, coordinator.mjs]
+    environment: {<<: *env, INSTANCE: coordinator-b}
 volumes:
-  database: null
-  events: null
-  analytics: null
-  checkpoints: null
-  leases: null
+  database:
+  events:
+  analytics:
+  checkpoints:
+  leases:

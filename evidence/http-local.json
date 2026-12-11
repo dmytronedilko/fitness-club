@@ -7,7 +7,14 @@
         "001_club.sql",
         "002_pair.sql",
         "003_demo.sql",
-        "004_lab_mode.sql"
+        "004_lab_mode.sql",
+        "005_request_limits.sql",
+        "006_oidc.sql",
+        "007_delivery_attempts.sql",
+        "008_notification_retention.sql",
+        "009_report_publication.sql",
+        "010_stream_profiles.sql",
+        "011_coordinator_clock.sql"
       ]
     },
     {

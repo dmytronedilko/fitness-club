@@ -1,0 +1,9 @@
+{
+  "next_production_build": "passed",
+  "next_http_home": 200,
+  "openapi_3_1_validation": "passed",
+  "compose_configuration_validation": "passed",
+  "docker_engine": "local Docker Desktop socket did not respond to the Engine ping",
+  "full_cluster_scenarios": "pending runtime verification",
+  "browser_automation": "browser process could not start in the sandbox"
+}

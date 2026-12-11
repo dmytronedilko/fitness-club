@@ -79,6 +79,14 @@ def integrate_cluster(params):
 actors=None
 
 class Driver(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path!="/health":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Length","0")
+        self.end_headers()
+
     def do_POST(self):
         if self.path not in ("/task","/compute"):
             self.send_error(404)
@@ -114,5 +122,5 @@ class Driver(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ray.init(address="ray-head:6379", log_to_driver=True)
     if os.getenv("RAY_ENTRY_MODEL")=="actor":
-        actors=itertools.cycle(EntryActor.remote() for _ in range(4))
+        actors=itertools.cycle([EntryActor.remote() for _ in range(4)])
     ThreadingHTTPServer(("0.0.0.0", 8090), Driver).serve_forever()
