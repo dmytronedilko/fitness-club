@@ -1,3 +1,4 @@
+import { consumeRequest } from './rate-limit.mjs';
 import { bookingIsOpen } from './rules.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -32,8 +33,12 @@ async function ownEnrollment(client, member, id) {
   requireValue(record, 404, 'Запис не знайдено');
   return record;
 }
+function mutationLimit(memberId) {
+  return consumeRequest('web-mutation',memberId,Number(env.MUTATION_LIMIT??120),60);
+}
 async function create(request) {
   const user = await session(request);
+  await mutationLimit(user.id);
   const body = request.body;
   validate(body, ['class_id'], ['partner_id']);
   identifier(body.class_id);
@@ -63,6 +68,7 @@ async function create(request) {
 }
 async function change(request, action) {
   const user = await session(request);
+  await mutationLimit(user.id);
   const id = request.params.id;
   const changed = await transaction(async client => {
     const original = await ownEnrollment(client,user.id,id);
@@ -112,6 +118,7 @@ async function listEnrollments(request) {
 }
 async function close(request) {
   const user = await session(request);
+  await mutationLimit(user.id);
   requireValue(user.role === 'staff',403,'Потрібна роль тренера');
   return transaction(async client => {
     const slot = await lockClass(client,request.params.id);
@@ -128,6 +135,7 @@ async function close(request) {
 }
 async function visits(request) {
   const user = await session(request);
+  await mutationLimit(user.id);
   const id = request.params.id;
   const { response } = await transaction(client => idempotent(client,user.id,'visits.create',
     request.headers['idempotency-key'],{ enrollment_id:id }, async () => {
@@ -210,6 +218,7 @@ export const webRoutes = [
   ['GET','/v1/enrollments',listEnrollments],
   ['GET','/v1/enrollments/:id',async request => enrollmentView(await ownEnrollment(db,(await session(request)).id,request.params.id))],
   ['POST','/v1/enrollments/:id/accept',request=>change(request,'accept')],
+  ['PATCH','/v1/enrollments/:id/accept',request=>change(request,'accept')],
   ['POST','/v1/enrollments/:id/cancel',request=>change(request,'cancel')],
   ['POST','/v1/classes/:id/close',close],
   ['POST','/v1/enrollments/:id/visits',visits],

@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { traceContext } from './rules.mjs';
-import { Controller, Get, Post, Delete, Req, Res, Module } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Req, Res, Module } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { FastifyAdapter } from '@nestjs/platform-fastify';
 import { db, env, randomUUID, serviceAuth, delay } from './db.mjs';
@@ -20,7 +20,7 @@ const entries=[
   }],
   ...(dpc?dpcRoutes:webRoutes),
 ];
-const decorators={GET:Get,POST:Post,DELETE:Delete};
+const decorators={GET:Get,POST:Post,PATCH:Patch,DELETE:Delete};
 class ApiController {}
 for(const [verb,path,handler] of entries){
   const name=verb+path;
