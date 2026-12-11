@@ -42,7 +42,7 @@ for(const [verb,path,handler] of entries){
 Controller()(ApiController);
 class ApiModule {}
 Module({controllers:[ApiController]})(ApiModule);
-const adapter=new FastifyAdapter({bodyLimit:65536,requestTimeout:120000,
+const adapter=new FastifyAdapter({bodyLimit:65536,requestTimeout:120000,trustProxy:Number(env.TRUST_PROXY_HOPS??0),
   genReqId:request=>/^[A-Za-z0-9_:-]{1,100}$/.test(request.headers['x-request-id']??'')?request.headers['x-request-id']:randomUUID()});
 const app=await NestFactory.create(ApiModule,adapter,{logger:['error'],abortOnError:false});
 const server=adapter.getInstance();

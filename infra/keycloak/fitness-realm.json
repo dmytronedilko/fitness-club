@@ -1,0 +1,20 @@
+{
+  "realm": "fitness",
+  "enabled": true,
+  "registrationAllowed": false,
+  "sslRequired": "none",
+  "clients": [{
+    "clientId": "fitness-club",
+    "enabled": true,
+    "publicClient": true,
+    "standardFlowEnabled": true,
+    "directAccessGrantsEnabled": false,
+    "redirectUris": ["http://localhost:8080/v1/auth/oidc/callback"],
+    "attributes": {"pkce.code.challenge.method": "S256"}
+  }],
+  "users": [{
+    "username": "anna",
+    "enabled": true,
+    "credentials": [{"type": "password", "value": "fitness-demo", "temporary": false}]
+  }]
+}

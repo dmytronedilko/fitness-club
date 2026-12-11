@@ -1,0 +1,73 @@
+{
+  "runtime": "NestJS + PGlite single SQL engine via TCP",
+  "results": [
+    {
+      "test": "SQL migration compilation and fixture load",
+      "migrations": [
+        "001_club.sql",
+        "002_pair.sql",
+        "003_demo.sql",
+        "004_lab_mode.sql"
+      ]
+    },
+    {
+      "test": "Web API with local embedded SQL",
+      "instances": [
+        "local-a",
+        "local-b"
+      ],
+      "statuses": [
+        "enrolled",
+        "waiting"
+      ],
+      "checks": [
+        "health",
+        "exact origin CORS",
+        "malformed JSON",
+        "cross-instance session",
+        "same response after idempotency replay",
+        "422 for mismatched payload",
+        "owner 404",
+        "staff 403",
+        "two-seat booking",
+        "cursor",
+        "repeat cancellation",
+        "If-Match 412",
+        "async operation accepted",
+        "operation owner check",
+        "simulator idempotency",
+        "logout"
+      ]
+    },
+    {
+      "test": "DPC local queue with embedded SQL",
+      "states": [
+        "done",
+        "rejected"
+      ],
+      "insideDuring": 1,
+      "insideAfter": 0,
+      "computeValue": 320.00000000000136,
+      "checks": [
+        "202 accepted",
+        "record durations",
+        "bounded resource",
+        "exit",
+        "batch SQL compiled"
+      ]
+    },
+    {
+      "test": "Isolated SQL fencing model",
+      "scenarios": [
+        {
+          "scenario": "with_fence",
+          "count": 1
+        },
+        {
+          "scenario": "without_fence",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

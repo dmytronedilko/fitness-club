@@ -1,5 +1,6 @@
 import { consumeRequest } from './rate-limit.mjs';
 import { bookingIsOpen } from './rules.mjs';
+import { identityRoutes, issueSession } from './identity.mjs';
 import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 const hashPassword = promisify(scrypt);
@@ -186,10 +187,14 @@ export const webRoutes = [
     c.capacity-coalesce(sum(e.seats) FILTER (WHERE e.status='enrolled' OR (e.status='offered' AND e.offer_expires_at>now())),0)::int AS available
     FROM gym_class c JOIN clubs cl ON cl.id=c.club_id JOIN members m ON m.id=c.trainer_id
     LEFT JOIN enrollment e ON e.class_id=c.id GROUP BY c.id,m.login,cl.name,cl.zone ORDER BY c.starts_at`) })],
+  ...identityRoutes,
   ['POST','/v1/auth/login', async request => {
-    validate(request.body,['login','password']);
-    const { login,password } = request.body;
+    validate(request.body,['login','password'],['token_format']);
+    const { login,password,token_format='opaque' } = request.body;
     requireValue(typeof login==='string' && login.length<=100 && typeof password==='string' && password.length<=72,422,'Некоректні дані входу');
+    requireValue(['opaque','jwt'].includes(token_format),422,'Невідомий формат токена');
+    const scope=digest(JSON.stringify([request.ip,login.toLowerCase()]));
+    await consumeRequest('web-login',scope,Number(env.LOGIN_LIMIT??12),60);
     const record = await one(db,'SELECT id,role,login,password_hash FROM members WHERE login=$1',[login]);
     const encoded = record?.password_hash ?? '00000000000000000000000000000000:'+'0'.repeat(64);
     const [salt,hash] = encoded.split(':');
@@ -198,9 +203,7 @@ export const webRoutes = [
     requireValue(record && matched,401,'Помилка входу');
     const { id,role } = record;
     const user = { id,role,login };
-    const token = randomBytes(32).toString('base64url');
-    await db.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '8 hours')",[digest(token),user.id]);
-    return { token,user,expires_in:28800 };
+    return issueSession(user,token_format);
   }],
   ['POST','/v1/auth/logout', async request => {
     const user = await session(request);

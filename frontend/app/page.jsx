@@ -130,6 +130,14 @@ export default function Club(){
     }
   },[auth]);
   useEffect(()=>{
+    const code=new URLSearchParams(window.location.hash.slice(1)).get('oidc');
+    if(!code)return;
+    window.history.replaceState(null,'',window.location.pathname+window.location.search);
+    api('/v1/auth/oidc/exchange',{body:{code}})
+      .then(({data})=>{setAuth(data);setStatus('З’єднання');})
+      .catch(error=>setError(error.message));
+  },[]);
+  useEffect(()=>{
     refresh().catch(error=>setError(error.transport?'Не вдалося з’єднатися з API клубу':error.message));
   },[refresh]);
   useEffect(()=>{
@@ -309,7 +317,8 @@ export default function Club(){
           </>:<><p className="eyebrow">ОСОБИСТИЙ КАБІНЕТ</p><h2>Вхід до клубу</h2><form onSubmit={logIn}>
             <label>Обліковий запис<select value={login} onChange={e=>setLogin(e.target.value)}>{Object.entries(demoUsers).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
             <label>Пароль<input required type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} /></label>
-            <button disabled={busy}>Увійти</button><p className="fine">Пароль демоакаунтів <code>fitness-demo</code></p>
+            <button disabled={busy}>Увійти</button>{process.env.NEXT_PUBLIC_OIDC==='on'&&
+              <a className="outline" href={API+'/v1/auth/oidc/start'}>Увійти через Keycloak</a>}<p className="fine">Пароль демоакаунтів <code>fitness-demo</code></p>
           </form></>}
         </aside>
       </div>

@@ -1,3 +1,4 @@
+import { verifySession } from './jwt.mjs';
 import pg from 'pg';
 import { createHash, randomUUID } from 'node:crypto';
 import { unlinkSync, writeSync } from 'node:fs';
@@ -57,9 +58,12 @@ export function bearer(request) {
 export async function session(request) {
   const token = bearer(request);
   requireValue(token, 401, 'Потрібен вхід');
+  const jwt=token.includes('.');
+  const claims=jwt&&env.SESSION_JWT_SECRET?verifySession(token,env.SESSION_JWT_SECRET):null;
+  requireValue(!jwt||claims,401,'Сесію завершено');
   const user = await one(db, `SELECT s.token,m.id,m.role,m.login FROM sessions s
       JOIN members m ON m.id=s.member_id WHERE token=$1 AND expires_at>now()`, [digest(token)]);
-  requireValue(user, 401, 'Сесію завершено');
+  requireValue(user&&(!jwt||user.id===claims.sub), 401, 'Сесію завершено');
   return user;
 }
 export function serviceAuth(request) {

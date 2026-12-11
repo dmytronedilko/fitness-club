@@ -1,0 +1,13 @@
+services:
+  app-a:
+    environment: &oidc
+      OIDC_ISSUER: http://localhost:8188/realms/fitness
+      OIDC_BACKCHANNEL: http://keycloak:8080/realms/fitness
+      OIDC_REDIRECT_URI: http://localhost:8080/v1/auth/oidc/callback
+  app-b:
+    environment: *oidc
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4
+    command: [start-dev, --import-realm, --hostname=http://localhost:8188]
+    volumes: [./infra/keycloak:/opt/keycloak/data/import:ro]
+    ports: ['127.0.0.1:8188:8080']
