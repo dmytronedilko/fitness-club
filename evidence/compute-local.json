@@ -1,0 +1,129 @@
+{
+  "environment": {
+    "machine": "arm64",
+    "system": "Darwin",
+    "python": "3.9.6",
+    "physical_cores": 10,
+    "chip": "Apple M4",
+    "physical_cores_source": "system_profiler SPHardwareDataType"
+  },
+  "n": 12000000,
+  "runs": 3,
+  "time_scope": "process creation, local sum, join and reduction; excludes Python interpreter start",
+  "timings": [
+    {
+      "workers": 1,
+      "samples_ms": [
+        2198.317125,
+        2228.1122920000007,
+        2220.3345
+      ],
+      "median_ms": 2220.3345,
+      "range_ms": 29.795167000000674,
+      "speedup": 1.0,
+      "efficiency": 1.0
+    },
+    {
+      "workers": 2,
+      "samples_ms": [
+        1124.3708749999998,
+        1109.8581670000005,
+        1121.4685420000005
+      ],
+      "median_ms": 1121.4685420000005,
+      "range_ms": 14.512707999999293,
+      "speedup": 1.9798455479101607,
+      "efficiency": 0.9899227739550803
+    },
+    {
+      "workers": 4,
+      "samples_ms": [
+        601.8268750000004,
+        611.3303329999998,
+        603.9742500000002
+      ],
+      "median_ms": 603.9742500000002,
+      "range_ms": 9.503457999999341,
+      "speedup": 3.676207222410557,
+      "efficiency": 0.9190518056026392
+    }
+  ],
+  "shared": [
+    {
+      "value": 110.55774907444761,
+      "reference": 320.0,
+      "error": 209.4422509255524,
+      "time_ms": 24.988042000000377,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "race"
+    },
+    {
+      "value": 319.9999999999986,
+      "reference": 320.0,
+      "error": 1.4210854715202004e-12,
+      "time_ms": 15.12404200000006,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "locked"
+    },
+    {
+      "value": 319.9999999999986,
+      "reference": 320.0,
+      "error": 1.4210854715202004e-12,
+      "time_ms": 17.074583999999504,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    }
+  ],
+  "accuracy": [
+    {
+      "value": 248.2320138589348,
+      "reference": 248.23167892875534,
+      "error": 0.00033493017946284454,
+      "time_ms": 1.7170839999991472,
+      "workers": 2,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "value": 248.2317626607787,
+      "reference": 248.23167892875534,
+      "error": 8.373202336997565e-05,
+      "time_ms": 1.747541999998603,
+      "workers": 2,
+      "method": "midpoint",
+      "mode": "local"
+    }
+  ],
+  "summation": [
+    {
+      "value": 320.0,
+      "reference": 320.0,
+      "error": 0.0,
+      "time_ms": 1165.5249590000008,
+      "workers": 2,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "value": 320.0,
+      "reference": 320.0,
+      "error": 0.0,
+      "time_ms": 1129.5107079999998,
+      "workers": 2,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "value": 320.0,
+      "reference": 320.0,
+      "error": 0.0,
+      "time_ms": 1157.0950840000016,
+      "workers": 2,
+      "method": "midpoint",
+      "mode": "local"
+    }
+  ]
+}

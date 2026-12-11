@@ -1,0 +1,157 @@
+{
+  "process_runs": [
+    {
+      "n": 16384,
+      "order": "forward",
+      "schedule": "static",
+      "value": 248.23167901052497,
+      "reference": 248.23167892875534,
+      "error": 8.176962751349492e-08,
+      "time_ms": 20.315666999999998,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 16384,
+      "order": "forward",
+      "schedule": "dynamic",
+      "value": 248.23167901052398,
+      "reference": 248.23167892875534,
+      "error": 8.176863275366486e-08,
+      "time_ms": 17.394208000000003,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 16384,
+      "order": "pairwise",
+      "schedule": "static",
+      "value": 248.23167901052474,
+      "reference": 248.23167892875534,
+      "error": 8.176940013981948e-08,
+      "time_ms": 4.203875000000003,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 16384,
+      "order": "pairwise",
+      "schedule": "dynamic",
+      "value": 248.23167901052472,
+      "reference": 248.23167892875534,
+      "error": 8.176937171811005e-08,
+      "time_ms": 6.347583000000004,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 16384,
+      "order": "compensated",
+      "schedule": "static",
+      "value": 248.23167901052472,
+      "reference": 248.23167892875534,
+      "error": 8.176937171811005e-08,
+      "time_ms": 3.639208000000005,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 16384,
+      "order": "compensated",
+      "schedule": "dynamic",
+      "value": 248.23167901052472,
+      "reference": 248.23167892875534,
+      "error": 8.176937171811005e-08,
+      "time_ms": 4.7898749999999986,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "forward",
+      "schedule": "static",
+      "value": 248.23167894919789,
+      "reference": 248.23167892875534,
+      "error": 2.0442541881493526e-08,
+      "time_ms": 4.905499999999993,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "forward",
+      "schedule": "dynamic",
+      "value": 248.23167894919703,
+      "reference": 248.23167892875534,
+      "error": 2.0441689230210613e-08,
+      "time_ms": 7.263083999999989,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "pairwise",
+      "schedule": "static",
+      "value": 248.23167894919766,
+      "reference": 248.23167892875534,
+      "error": 2.0442314507818082e-08,
+      "time_ms": 6.255665999999993,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "pairwise",
+      "schedule": "dynamic",
+      "value": 248.2316789491977,
+      "reference": 248.23167892875534,
+      "error": 2.0442342929527513e-08,
+      "time_ms": 11.563167,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "compensated",
+      "schedule": "static",
+      "value": 248.2316789491977,
+      "reference": 248.23167892875534,
+      "error": 2.0442342929527513e-08,
+      "time_ms": 4.6800830000000015,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    },
+    {
+      "n": 32768,
+      "order": "compensated",
+      "schedule": "dynamic",
+      "value": 248.2316789491977,
+      "reference": 248.23167892875534,
+      "error": 2.0442342929527513e-08,
+      "time_ms": 7.547833000000004,
+      "workers": 4,
+      "method": "midpoint",
+      "mode": "local"
+    }
+  ],
+  "richardson_value": 248.23167875071934,
+  "richardson_reference": 248.23167892875534,
+  "attendance": {
+    "seed": 2606,
+    "trials": 100000,
+    "mean": 17.00288,
+    "expected": 17.0,
+    "stderr": 0.005049752469181039
+  }
+}

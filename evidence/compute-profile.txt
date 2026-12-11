@@ -1,0 +1,13 @@
+Direct one-worker profile; 2,000,000 midpoint samples; Python 3.9.6; start/join excluded.
+         4000004 function calls in 0.475 seconds
+
+   Ordered by: cumulative time
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    0.475    0.475 integrate.py:10(work)
+        1    0.055    0.055    0.475    0.475 {built-in method builtins.sum}
+  2000001    0.371    0.000    0.420    0.000 integrate.py:11(summands)
+  2000000    0.049    0.000    0.049    0.000 {built-in method math.sin}
+        1    0.000    0.000    0.000    0.000 {method 'disable' of '_lsprof.Profiler' objects}
+
+
