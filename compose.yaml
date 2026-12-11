@@ -12,7 +12,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
       DEMO_UNSAFE_ENTRY: ${DEMO_UNSAFE_ENTRY:-off}
-      ENTRY_MODE: local
+      ENTRY_MODE: ${ENTRY_MODE:-ray}
       FAULTS: ${FAULTS:-off}
       INSTANCE: api
       IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-4}
@@ -250,6 +250,71 @@ services:
     stop_grace_period: 60s
     volumes:
     - ./runtime/faults:/faults
+  ray-driver:
+    command:
+    - python
+    - /analytics/ray_driver.py
+    depends_on:
+    - ray-head
+    - ray-worker
+    - ray-worker-2
+    - api
+    environment: &id005
+      FAULTS: ${FAULTS:-off}
+      RAY_ENTRY_MODEL: ${RAY_ENTRY_MODEL:-task}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+    image: rayproject/ray:2.49.2-py311-cpu
+    restart: unless-stopped
+    shm_size: 512m
+    volumes: &id006
+    - ./analytics/ray_driver.py:/analytics/ray_driver.py:ro
+    - ./backend/integrate.py:/analytics/integrate.py:ro
+    - ./runtime/faults:/faults
+  ray-head:
+    command:
+    - ray
+    - start
+    - --head
+    - --port=6379
+    - --num-cpus=0
+    - --object-store-memory=120000000
+    - --include-dashboard=false
+    - --block
+    environment: *id005
+    image: rayproject/ray:2.49.2-py311-cpu
+    restart: unless-stopped
+    shm_size: 512m
+    volumes: *id006
+  ray-worker:
+    command:
+    - ray
+    - start
+    - --address=ray-head:6379
+    - --num-cpus=4
+    - --object-store-memory=120000000
+    - --block
+    depends_on:
+    - ray-head
+    environment: *id005
+    image: rayproject/ray:2.49.2-py311-cpu
+    restart: unless-stopped
+    shm_size: 512m
+    volumes: *id006
+  ray-worker-2:
+    command:
+    - ray
+    - start
+    - --address=ray-head:6379
+    - --num-cpus=2
+    - --object-store-memory=120000000
+    - --block
+    depends_on:
+    - ray-head
+    environment: *id005
+    image: rayproject/ray:2.49.2-py311-cpu
+    restart: unless-stopped
+    shm_size: 512m
+    volumes: *id006
   topics:
     build: *id001
     command:
