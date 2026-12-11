@@ -1,12 +1,40 @@
 name: fitness-club
 services:
-  app-a:
+  api:
     build: &id001
       context: .
       dockerfile: backend/Dockerfile
     depends_on:
       migrate: &id002
         condition: service_completed_successfully
+    environment:
+      APP_MODE: dpc
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      DEMO_UNSAFE_ENTRY: ${DEMO_UNSAFE_ENTRY:-off}
+      ENTRY_MODE: local
+      FAULTS: ${FAULTS:-off}
+      INSTANCE: api
+      IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-4}
+      KAFKA_BROKER: kafka:9092
+      QUEUE_CAPACITY: ${QUEUE_CAPACITY:-16}
+      RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+      VERIFY_MODEL: ${VERIFY_MODEL:-async}
+      VERIFY_MS: ${VERIFY_MS:-}
+      WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
+      WORKERS: ${WORKERS:-4}
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8084:8080
+    restart: unless-stopped
+    stop_grace_period: 60s
+  app-a:
+    build: *id001
+    depends_on:
+      migrate: *id002
     environment:
       APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
       DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
@@ -183,6 +211,7 @@ services:
     depends_on:
     - app-a
     - app-b
+    - api
     - gateway-a
     - gateway-b
     image: nginx:1.28-alpine
