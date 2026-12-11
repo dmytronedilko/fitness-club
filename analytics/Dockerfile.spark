@@ -1,0 +1,8 @@
+FROM spark:3.5.8-python3
+USER root
+RUN python3 -m pip install --no-cache-dir psycopg2-binary==2.9.10
+WORKDIR /analytics
+COPY analytics/*.py ./
+RUN mkdir -p /data /checkpoint /ivy && chown -R spark:spark /data /checkpoint /ivy
+ENV PYTHONUNBUFFERED=1
+USER spark

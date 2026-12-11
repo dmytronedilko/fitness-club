@@ -315,6 +315,86 @@ services:
     restart: unless-stopped
     shm_size: 512m
     volumes: *id006
+  spark-master:
+    build: &id007
+      context: .
+      dockerfile: analytics/Dockerfile.spark
+    command:
+    - /opt/spark/bin/spark-class
+    - org.apache.spark.deploy.master.Master
+    - --host
+    - spark-master
+    - --port
+    - '7077'
+    environment: &id008
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      KAFKA_BROKER: kafka:9092
+      STREAM_EXTENSIONS: ${STREAM_EXTENSIONS:-on}
+      WATERMARK_DELAY: ${WATERMARK_DELAY:-3 minutes}
+    image: fitness-club-spark:local
+    restart: unless-stopped
+    volumes: &id009
+    - analytics:/data
+    - checkpoints:/checkpoint
+  spark-report:
+    build: *id007
+    command:
+    - /opt/spark/bin/spark-submit
+    - --master
+    - spark://spark-master:7077
+    - --conf
+    - spark.driver.host=spark-report
+    - --conf
+    - spark.cores.max=2
+    - --conf
+    - spark.executor.cores=1
+    - --conf
+    - spark.executor.memory=768m
+    - --conf
+    - spark.sql.shuffle.partitions=8
+    - /analytics/batch.py
+    depends_on:
+      migrate: *id002
+      spark-worker-1:
+        condition: service_started
+      spark-worker-2:
+        condition: service_started
+    environment: *id008
+    image: fitness-club-spark:local
+    restart: unless-stopped
+    volumes: *id009
+  spark-worker-1:
+    build: *id007
+    command:
+    - /opt/spark/bin/spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - --cores
+    - '2'
+    - --memory
+    - 2g
+    - spark://spark-master:7077
+    depends_on:
+    - spark-master
+    environment: *id008
+    image: fitness-club-spark:local
+    restart: unless-stopped
+    volumes: *id009
+  spark-worker-2:
+    build: *id007
+    command:
+    - /opt/spark/bin/spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - --cores
+    - '2'
+    - --memory
+    - 2g
+    - spark://spark-master:7077
+    depends_on:
+    - spark-master
+    environment: *id008
+    image: fitness-club-spark:local
+    restart: unless-stopped
+    volumes: *id009
   topics:
     build: *id001
     command:
