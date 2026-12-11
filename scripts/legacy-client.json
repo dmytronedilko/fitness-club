@@ -1,0 +1,4 @@
+{
+  "create": {"class_id": "mobility"},
+  "expects": {"status": 201, "seats": 1, "partner_id": null}
+}

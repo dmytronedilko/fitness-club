@@ -1,3 +1,4 @@
+import { pairBookingEnabled } from './feature-flags.mjs';
 import { notificationRoutes } from './notification-feed.mjs';
 import { consumeRequest } from './rate-limit.mjs';
 import { quarantineRoutes } from './quarantine.mjs';
@@ -48,7 +49,7 @@ async function create(request) {
   if (Object.hasOwn(body, 'partner_id')) identifier(body.partner_id);
   const result = await transaction(client => idempotent(client, user.id, 'enrollment.create',
     request.headers['idempotency-key'], body, async () => {
-      if (body.partner_id) requireValue(env.PAIR_BOOKING === 'on' && body.partner_id !== user.id, 422, 'Парний запис недоступний або партнер збігається з власником');
+      if (body.partner_id) requireValue(await pairBookingEnabled() && body.partner_id !== user.id, 422, 'Парний запис недоступний або партнер збігається з власником');
       const slot = await lockClass(client, body.class_id);
       editable(slot);
       await expiration(client, slot.id);

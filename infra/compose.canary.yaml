@@ -1,0 +1,15 @@
+services:
+  app-a:
+    environment:
+      FEATURE_FLAGS_URL: http://config-service:8080
+  app-b:
+    environment:
+      FEATURE_FLAGS_URL: http://config-service:8080
+  config-service:
+    image: fitness-club-node:local
+    command: [node, config-service.mjs]
+    volumes: [./infra/feature-flags.json:/config/feature-flags.json:ro]
+  nginx:
+    volumes:
+      - ./infra/nginx.canary.conf:/etc/nginx/conf.d/fitness-canary.conf:ro
+      - ./infra/nginx.canary.locations:/etc/nginx/conf.d/fitness-canary-locations:ro
