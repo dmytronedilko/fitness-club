@@ -71,6 +71,51 @@ services:
     - 127.0.0.1:8091:8091
     restart: unless-stopped
     stop_grace_period: 60s
+  gateway-a:
+    build: *id001
+    command:
+    - node
+    - gateway.mjs
+    depends_on:
+      migrate: *id002
+      topics: &id003
+        condition: service_completed_successfully
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      INSTANCE: gateway-a
+      KAFKA_BROKER: kafka:9092
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8085:8080
+    restart: unless-stopped
+    stop_grace_period: 60s
+  gateway-b:
+    build: *id001
+    command:
+    - node
+    - gateway.mjs
+    depends_on:
+      migrate: *id002
+      topics: *id003
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      INSTANCE: gateway-b
+      KAFKA_BROKER: kafka:9092
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8086:8080
+    restart: unless-stopped
+    stop_grace_period: 60s
   kafka:
     environment:
       CLUSTER_ID: PUI8UGPZRXilRiCwe_qe_w
@@ -99,6 +144,25 @@ services:
     image: apache/kafka:3.9.1
     volumes:
     - events:/tmp/kraft-combined-logs
+  maintenance:
+    build: *id001
+    command:
+    - node
+    - services.mjs
+    - maintenance
+    depends_on:
+      migrate: *id002
+    environment: &id004
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      KAFKA_BROKER: kafka:9092
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    restart: unless-stopped
+    stop_grace_period: 60s
   migrate:
     command:
     - sh
@@ -119,6 +183,8 @@ services:
     depends_on:
     - app-a
     - app-b
+    - gateway-a
+    - gateway-b
     image: nginx:1.28-alpine
     ports:
     - 127.0.0.1:8080:80
@@ -148,16 +214,8 @@ services:
     - publisher
     depends_on:
       migrate: *id002
-      topics: &id004
-        condition: service_completed_successfully
-    environment: &id003
-      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
-      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
-      FAULTS: ${FAULTS:-off}
-      KAFKA_BROKER: kafka:9092
-      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
-      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
-      TRUST_PROXY_HOPS: 1
+      topics: *id003
+    environment: *id004
     image: fitness-club-node:local
     restart: unless-stopped
     stop_grace_period: 60s
@@ -172,7 +230,7 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-    environment: *id003
+    environment: *id004
     image: fitness-club-node:local
     restart: 'no'
     stop_grace_period: 60s
@@ -184,8 +242,8 @@ services:
     - worker
     depends_on:
       migrate: *id002
-      topics: *id004
-    environment: *id003
+      topics: *id003
+    environment: *id004
     image: fitness-club-node:local
     restart: unless-stopped
     stop_grace_period: 60s

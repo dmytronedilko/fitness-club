@@ -57,7 +57,16 @@ function connection(token,onItems,onState){
                 attempts=0;
                 const {data:{head}}=await api('/v1/me/notifications/head',{token});
                 while(alive&&last<BigInt(head)){
-                  const {data:{items}}=await api('/v1/me/notifications?after='+last+'&through='+head,{token});
+                  const requestPage=()=>api('/v1/me/notifications?after='+last+'&through='+head,{token});
+                  let page;
+                  try { page=await requestPage(); }
+                  catch(error){
+                    if(error.status!==410)throw error;
+                    last=0n;
+                    onItems([]);
+                    page=await requestPage();
+                  }
+                  const {data:{items}}=page;
                   if(!items.length)break;
                   consume(items);
                 }
@@ -147,7 +156,7 @@ export default function Club(){
   useEffect(()=>{
     if(!auth)return;
     return connection(auth.token,items=>{
-      setNotifications(old=>[...items.reverse(),...old].slice(0,200));
+      setNotifications(old=>items.length?[...items.reverse(),...old].slice(0,200):[]);
       refresh().catch(()=>{});
     },setStatus);
   },[auth,refresh]);

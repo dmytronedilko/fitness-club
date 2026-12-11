@@ -1,3 +1,4 @@
+import { notificationRoutes } from './notification-feed.mjs';
 import { consumeRequest } from './rate-limit.mjs';
 import { quarantineRoutes } from './quarantine.mjs';
 import { bookingIsOpen } from './rules.mjs';
@@ -238,16 +239,5 @@ export const webRoutes = [
     await db.query("INSERT INTO ws_tickets VALUES ($1,$2,now()+interval '30 seconds')",[digest(ticket),user.token]);
     return transactionView({ ticket,expires_in:30 },201);
   }],
-  ['GET','/v1/me/notifications/head', async request=>{
-    const row = await one(db,"SELECT coalesce(max(position),0)::text AS head FROM notifications WHERE member_id=$1",[(await session(request)).id]);
-    return row;
-  }],
-  ['GET','/v1/me/notifications',async request=>{
-    const after = String(request.query.after ?? '0');
-    const through = String(request.query.through ?? '9223372036854775807');
-    requireValue([after,through].every(value=>/^\d{1,19}$/.test(value) && BigInt(value)<=9223372036854775807n),400,'Некоректна позиція');
-    const notifications=await rows(db,`SELECT position,payload FROM notifications WHERE member_id=$1
-      AND position>$2 AND position<=$3 ORDER BY position LIMIT 100`,[(await session(request)).id,after,through]);
-    return {items:notifications.map(({ position,payload })=>({position,...payload}))};
-  }],
+  ...notificationRoutes,
 ];

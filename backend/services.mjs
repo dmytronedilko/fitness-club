@@ -1,3 +1,4 @@
+import { expireNotifications } from './notification-feed.mjs';
 import { cloudEvent, domainEvent, traces, traceFor } from './events.mjs';
 import { failedDelivery } from './quarantine.mjs';
 import { cleanRequestLimits } from './rate-limit.mjs';
@@ -18,7 +19,11 @@ async function publish(){
         if(batch.length)fault('publisher_before_send');
         for(const item of batch){
           const message=item.topic==='entries'?item.payload:cloudEvent(item.payload);
-
+          if(item.topic==='notifications'&&item.payload.data?.member_id){
+            const registrations=await rows(client,`SELECT DISTINCT gateway FROM gateway_presence
+              WHERE member_id=$1 AND expires_at>now() ORDER BY gateway`,[item.payload.data.member_id]);
+            if(registrations.length)message.gateways=registrations.map(row=>row.gateway).join(',');
+          }
           await producer.send({topic:item.topic,acks:-1,messages:[{key:item.entity_id,value:JSON.stringify(message),
             ...(message.traceparent?{headers:{traceparent:message.traceparent}}:{})}]});
           if(message.traceparent)console.log(JSON.stringify({event:'outbox.sent',event_id:message.id,traceparent:message.traceparent}));
@@ -100,6 +105,7 @@ async function maintain(){
     try{
       await applyAssignments();
       await cleanRequestLimits();
+      await expireNotifications();
       await db.query(`DELETE FROM idempotency WHERE ctid IN (SELECT ctid FROM idempotency WHERE expires_at<=now() LIMIT 100)`);
       await db.query(`DELETE FROM ws_tickets WHERE ctid IN (SELECT ctid FROM ws_tickets WHERE expires_at<=now() LIMIT 100)`);
       await db.query(`DELETE FROM sessions WHERE ctid IN (SELECT ctid FROM sessions WHERE expires_at<=now() LIMIT 100)`);
