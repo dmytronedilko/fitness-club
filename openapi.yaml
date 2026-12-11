@@ -1,0 +1,3777 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "РУХ · Fitness Club C06",
+    "version": "2.0.0",
+    "description": "Один API-контракт для курсів Web і DPC."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Web"
+    },
+    {
+      "name": "DPC"
+    },
+    {
+      "name": "Platform"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Перевірити живучість",
+        "tags": [
+          "Platform"
+        ],
+        "security": [],
+        "x-course": {
+          "course": "Platform",
+          "role": "health"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "status": "ok",
+                      "instance": "app-a"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready",
+        "summary": "Перевірити готовність",
+        "tags": [
+          "Platform"
+        ],
+        "security": [],
+        "x-course": {
+          "course": "Platform",
+          "role": "ready"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "status": "ready",
+                      "instance": "app-a"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Сервіс тимчасово недоступний",
+                      "status": 503,
+                      "detail": "Сервіс тимчасово недоступний",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Секунд до наступної спроби"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/classes": {
+      "get": {
+        "operationId": "schedule",
+        "summary": "Отримати розклад",
+        "tags": [
+          "Web"
+        ],
+        "security": [],
+        "x-course": {
+          "course": "Web",
+          "role": "schedule"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "strength",
+                          "club_id": "kyiv",
+                          "title": "Силове тренування",
+                          "trainer_id": "coach",
+                          "starts_at": "2026-01-01T10:01:00.000Z",
+                          "duration_min": 50,
+                          "capacity": 2,
+                          "available": 2,
+                          "price_minor": 25000,
+                          "currency": "UAH",
+                          "cancelled": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "operationId": "login",
+        "summary": "Відкрити сесію",
+        "tags": [
+          "Web"
+        ],
+        "security": [],
+        "x-course": {
+          "course": "Web",
+          "role": "login"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "token": "example-token",
+                      "expires_in": 28800,
+                      "user": {
+                        "id": "ana",
+                        "login": "anna",
+                        "role": "user"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "login": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "login",
+                  "password"
+                ],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {
+                    "login": "anna",
+                    "password": "fitness-demo"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "summary": "Відкликати сесію",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "logout"
+        },
+        "responses": {
+          "204": {
+            "description": "Виконано",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me": {
+      "get": {
+        "operationId": "me",
+        "summary": "Отримати користувача",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "me"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "ana",
+                      "login": "anna",
+                      "role": "user"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/enrollments": {
+      "post": {
+        "operationId": "createEnrollment",
+        "summary": "Записатися або стати в чергу",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "createEnrollment"
+        },
+        "responses": {
+          "201": {
+            "description": "Створено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "class_id": "strength",
+                      "status": "enrolled",
+                      "seats": 1,
+                      "partner_id": null,
+                      "queue_pos": "1",
+                      "offer_expires_at": null,
+                      "version": 1,
+                      "created_at": "2026-01-01T10:01:00.000Z"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/enrollments/0d86d722-e1f7-46eb-a78e-d13351702de0",
+                "description": "Location"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"1\"",
+                "description": "ETag"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт станів",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Конфлікт станів",
+                      "status": 409,
+                      "detail": "Конфлікт станів",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "class_id": {
+                    "type": "string"
+                  },
+                  "partner_id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "class_id"
+                ],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {
+                    "class_id": "strength"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "demo-001"
+          }
+        ]
+      },
+      "get": {
+        "operationId": "listEnrollments",
+        "summary": "Прочитати власні записи",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "listEnrollments"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                          "member_id": "ana",
+                          "class_id": "strength",
+                          "status": "enrolled",
+                          "seats": 1,
+                          "partner_id": null,
+                          "queue_pos": "1",
+                          "offer_expires_at": null,
+                          "version": 1,
+                          "created_at": "2026-01-01T10:01:00.000Z"
+                        }
+                      ],
+                      "next_cursor": null
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "example": 20
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/v1/enrollments/{id}": {
+      "get": {
+        "operationId": "getEnrollment",
+        "summary": "Прочитати власний запис",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "getEnrollment"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "class_id": "strength",
+                      "status": "enrolled",
+                      "seats": 1,
+                      "partner_id": null,
+                      "queue_pos": "1",
+                      "offer_expires_at": null,
+                      "version": 1,
+                      "created_at": "2026-01-01T10:01:00.000Z"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"1\"",
+                "description": "ETag"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/enrollments/{id}/accept": {
+      "post": {
+        "operationId": "acceptOffer",
+        "summary": "Прийняти пропозицію",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "acceptOffer"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "class_id": "strength",
+                      "status": "enrolled",
+                      "seats": 1,
+                      "partner_id": null,
+                      "queue_pos": "1",
+                      "offer_expires_at": null,
+                      "version": 3,
+                      "created_at": "2026-01-01T10:01:00.000Z"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"3\"",
+                "description": "ETag"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт станів",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Конфлікт станів",
+                      "status": 409,
+                      "detail": "Конфлікт станів",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Застаріла версія",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Застаріла версія",
+                      "status": 412,
+                      "detail": "Застаріла версія",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Потрібен заголовок If-Match",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібен заголовок If-Match",
+                      "status": 428,
+                      "detail": "Потрібен заголовок If-Match",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"2\""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/enrollments/{id}/cancel": {
+      "post": {
+        "operationId": "cancelEnrollment",
+        "summary": "Скасувати запис",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "cancelEnrollment"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "class_id": "strength",
+                      "status": "cancelled",
+                      "seats": 1,
+                      "partner_id": null,
+                      "queue_pos": "1",
+                      "offer_expires_at": null,
+                      "version": 2,
+                      "created_at": "2026-01-01T10:01:00.000Z"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"2\"",
+                "description": "ETag"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/classes/{id}/close": {
+      "post": {
+        "operationId": "closeClass",
+        "summary": "Скасувати тренування як тренер",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "closeClass"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "strength",
+                      "cancelled": true
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ заборонено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Доступ заборонено",
+                      "status": 403,
+                      "detail": "Доступ заборонено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/enrollments/{id}/visits": {
+      "post": {
+        "operationId": "chargeVisit",
+        "summary": "Запустити списання заняття",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "chargeVisit"
+        },
+        "responses": {
+          "202": {
+            "description": "Прийнято",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "enrollment_id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "pending",
+                      "version": 1,
+                      "result": null
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/operations/0d86d722-e1f7-46eb-a78e-d13351702de0",
+                "description": "Location"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "1",
+                "description": "Retry-After"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт станів",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Конфлікт станів",
+                      "status": 409,
+                      "detail": "Конфлікт станів",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "demo-001"
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/operations/{id}": {
+      "get": {
+        "operationId": "operation",
+        "summary": "Прочитати стан довгої операції",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "operation"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "member_id": "ana",
+                      "enrollment_id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "pending",
+                      "version": 1,
+                      "result": null
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "1",
+                "description": "Retry-After"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/ws-tickets": {
+      "post": {
+        "operationId": "issueTicket",
+        "summary": "Отримати одноразовий квиток на 30 секунд",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "issueTicket"
+        },
+        "responses": {
+          "201": {
+            "description": "Створено",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "ticket": "example-ticket",
+                      "expires_in": 30
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ws": {
+      "get": {
+        "operationId": "websocket",
+        "summary": "Відкрити підписку після перевірки квитка та Origin",
+        "tags": [
+          "Web"
+        ],
+        "security": [],
+        "x-course": {
+          "course": "Web",
+          "role": "websocket"
+        },
+        "responses": {
+          "101": {
+            "description": "Протокол оновлено",
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Доступ заборонено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Доступ заборонено",
+                      "status": 403,
+                      "detail": "Доступ заборонено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Сервіс тимчасово недоступний",
+                      "status": 503,
+                      "detail": "Сервіс тимчасово недоступний",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Секунд до наступної спроби"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "ticket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "example-ticket"
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "http://localhost:3000"
+          }
+        ]
+      }
+    },
+    "/v1/me/notifications": {
+      "get": {
+        "operationId": "notifications",
+        "summary": "Дочитати сповіщення після позиції",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "notifications"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                          "type": "seat.offered",
+                          "position": "1",
+                          "offer_expires_at": "2026-01-01T10:01:00.000Z"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "example": "0"
+          },
+          {
+            "name": "through",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]+$"
+            },
+            "example": "1"
+          }
+        ]
+      }
+    },
+    "/v1/me/notifications/head": {
+      "get": {
+        "operationId": "notificationHead",
+        "summary": "Прочитати верхню межу стрічки",
+        "tags": [
+          "Web"
+        ],
+        "security": [
+          {
+            "SessionToken": []
+          }
+        ],
+        "x-course": {
+          "course": "Web",
+          "role": "notificationHead"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "head": "1"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/entries": {
+      "post": {
+        "operationId": "submitEntry",
+        "summary": "Прийняти подію турнікета",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "submitEntry"
+        },
+        "responses": {
+          "202": {
+            "description": "Прийнято",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "entry_id": "check-entry-001",
+                      "status": "queued"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/entries/check-entry-001",
+                "description": "Location"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфлікт станів",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Конфлікт станів",
+                      "status": 409,
+                      "detail": "Конфлікт станів",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Черга заповнена",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Черга заповнена",
+                      "status": 429,
+                      "detail": "Черга заповнена",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Секунд до наступної спроби"
+              }
+            }
+          },
+          "503": {
+            "description": "Сервіс тимчасово недоступний",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Сервіс тимчасово недоступний",
+                      "status": 503,
+                      "detail": "Сервіс тимчасово недоступний",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Секунд до наступної спроби"
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entry_id": {
+                    "type": "string"
+                  },
+                  "member_id": {
+                    "type": "string"
+                  },
+                  "club_id": {
+                    "type": "string"
+                  },
+                  "event_time": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      {
+                        "type": "integer"
+                      }
+                    ]
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "in",
+                      "out"
+                    ]
+                  }
+                },
+                "required": [
+                  "entry_id",
+                  "member_id",
+                  "club_id",
+                  "event_time"
+                ],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {
+                    "entry_id": "check-entry-001",
+                    "member_id": "ana",
+                    "club_id": "kyiv",
+                    "event_time": "2026-01-01T10:01:00.000Z",
+                    "direction": "in"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "check-entry-001"
+          }
+        ]
+      }
+    },
+    "/v1/entries/{id}": {
+      "get": {
+        "operationId": "entry",
+        "summary": "Прочитати стан і вимірювання запиту",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "entry"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "entry_id": "check-entry-001",
+                      "member_id": "ana",
+                      "club_id": "kyiv",
+                      "status": "done",
+                      "event_time": "2026-01-01T10:01:00.000Z",
+                      "direction": "in",
+                      "result": {
+                        "status": "done",
+                        "inside": 1,
+                        "visits_left": 19
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "check-entry-001"
+          }
+        ]
+      }
+    },
+    "/v1/club-load/{id}": {
+      "get": {
+        "operationId": "load",
+        "summary": "Прочитати місткість і поточний стан залу",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "load"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "club_id": "kyiv",
+                      "capacity": 3,
+                      "inside": 1
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "metrics",
+        "summary": "Прочитати метрики черги",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "metrics"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "queue": 0,
+                      "active": 0,
+                      "overflows": 5,
+                      "p95": 355,
+                      "unit": "ms",
+                      "sample": 30
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/compute": {
+      "post": {
+        "operationId": "computeIntegral",
+        "summary": "Паралельно оцінити число відвідувань",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "computeIntegral"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "value": 320,
+                      "reference": 320,
+                      "error": 0,
+                      "time_ms": 85,
+                      "workers": 2,
+                      "method": "midpoint",
+                      "mode": "local"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "400": {
+            "description": "Некоректний запит",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Некоректний запит",
+                      "status": 400,
+                      "detail": "Некоректний запит",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Черга заповнена",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Черга заповнена",
+                      "status": 429,
+                      "detail": "Черга заповнена",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Секунд до наступної спроби"
+              }
+            }
+          },
+          "202": {
+            "description": "Розрахунок запущено з async=true",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/compute/0d86d722-e1f7-46eb-a78e-d13351702de0"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "running"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "a": {
+                    "type": "number"
+                  },
+                  "b": {
+                    "type": "number"
+                  },
+                  "A": {
+                    "type": "number"
+                  },
+                  "B": {
+                    "type": "number"
+                  },
+                  "n": {
+                    "type": "integer"
+                  },
+                  "workers": {
+                    "enum": [
+                      1,
+                      2,
+                      4
+                    ]
+                  },
+                  "method": {
+                    "enum": [
+                      "midpoint",
+                      "trapezoid",
+                      "simpson"
+                    ]
+                  },
+                  "order": {
+                    "enum": [
+                      "forward",
+                      "reverse",
+                      "compensated"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "local",
+                      "race",
+                      "locked"
+                    ]
+                  },
+                  "async": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {
+                    "a": 0,
+                    "b": 16,
+                    "n": 200000,
+                    "workers": 2,
+                    "method": "midpoint",
+                    "order": "forward"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/compute/{id}": {
+      "get": {
+        "operationId": "computeStatus",
+        "summary": "Прочитати стан розрахунку",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "computeStatus"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "running"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "cancelCompute",
+        "summary": "Скасувати розрахунок",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "cancelCompute"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "cancelled"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не знайдено",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Ресурс не знайдено",
+                      "status": 404,
+                      "detail": "Ресурс не знайдено",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+          }
+        ]
+      }
+    },
+    "/v1/histogram": {
+      "get": {
+        "operationId": "histogram",
+        "summary": "Показати тривалість відвідувань",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "histogram"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "start": 30,
+                          "count": "2"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports/main/refresh": {
+      "post": {
+        "operationId": "refreshReport",
+        "summary": "Запустити Spark-звіт",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "refreshReport"
+        },
+        "responses": {
+          "202": {
+            "description": "Прийнято",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "pending"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              },
+              "Location": {
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/v1/reports/main",
+                "description": "Location"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Помилка валідації",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Помилка валідації",
+                      "status": 422,
+                      "detail": "Помилка валідації",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "size": {
+                    "type": "integer"
+                  },
+                  "salt": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "examples": {
+                "demo": {
+                  "value": {
+                    "size": 600,
+                    "salt": false
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports/main": {
+      "get": {
+        "operationId": "mainReport",
+        "summary": "Отримати останній звіт",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "mainReport"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "done",
+                      "result": {
+                        "items": []
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports/main/reference": {
+      "get": {
+        "operationId": "referenceReport",
+        "summary": "Отримати незалежний еталон",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "referenceReport"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "id": "0d86d722-e1f7-46eb-a78e-d13351702de0",
+                      "status": "done",
+                      "items": []
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/panel": {
+      "get": {
+        "operationId": "streamPanel",
+        "summary": "Прочитати фіналізовані вікна",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "streamPanel"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "club_id": "lab",
+                          "window_start": "2026-01-01T10:00:00.000Z",
+                          "window_end": "2026-01-01T10:15:00.000Z",
+                          "ins": "1",
+                          "outs": "1"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/panel/batch": {
+      "get": {
+        "operationId": "batchPanel",
+        "summary": "Прочитати незалежний пакетний розрахунок вікон",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "batchPanel"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "club_id": "lab",
+                          "window_start": "2026-01-01T10:00:00.000Z",
+                          "window_end": "2026-01-01T10:15:00.000Z",
+                          "ins": "1",
+                          "outs": "1"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/coordinator": {
+      "get": {
+        "operationId": "coordinator",
+        "summary": "Прочитати власника ролі",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "coordinator"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "role": "seat-distributor",
+                      "owner": "coordinator-a",
+                      "generation": "12"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/history": {
+      "get": {
+        "operationId": "history",
+        "summary": "Прочитати історію призначень і fencing",
+        "tags": [
+          "DPC"
+        ],
+        "security": [
+          {
+            "ServiceToken": []
+          }
+        ],
+        "x-course": {
+          "course": "DPC",
+          "role": "history"
+        },
+        "responses": {
+          "200": {
+            "description": "Успішно",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "items": [
+                        {
+                          "seq": "1",
+                          "action": "register",
+                          "owner": "coordinator-a",
+                          "generation": "12",
+                          "current_generation": "12",
+                          "accepted": true
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "X-Request-ID": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Ідентифікатор запиту"
+              }
+            }
+          },
+          "401": {
+            "description": "Потрібна автентифікація",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "demo": {
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Потрібна автентифікація",
+                      "status": 401,
+                      "detail": "Потрібна автентифікація",
+                      "request_id": "0d86d722-e1f7-46eb-a78e-d13351702de0"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "SessionToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Токен з /v1/auth/login"
+      },
+      "ServiceToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Параметр SERVICE_TOKEN"
+      }
+    },
+    "schemas": {
+      "ProblemDetails": {
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "request_id"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "request_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

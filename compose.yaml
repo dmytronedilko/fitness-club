@@ -1,0 +1,94 @@
+name: fitness-club
+services:
+  app-a:
+    build: &id001
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      migrate: &id002
+        condition: service_completed_successfully
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      INSTANCE: app-a
+      KAFKA_BROKER: kafka:9092
+      PAIR_BOOKING: ${PAIR_BOOKING_A:-off}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8082:8080
+    restart: unless-stopped
+    stop_grace_period: 60s
+    volumes:
+    - ./runtime/faults:/faults
+  app-b:
+    build: *id001
+    depends_on:
+      migrate: *id002
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:-http://localhost:3000}
+      DATABASE_URL: postgres://fitness:fitness@postgres:5432/fitness
+      FAULTS: ${FAULTS:-off}
+      INSTANCE: app-b
+      KAFKA_BROKER: kafka:9092
+      PAIR_BOOKING: ${PAIR_BOOKING_B:-off}
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-fitness-lab-token}
+      SESSION_JWT_SECRET: ${SESSION_JWT_SECRET:-}
+      TRUST_PROXY_HOPS: 1
+    image: fitness-club-node:local
+    ports:
+    - 127.0.0.1:8083:8080
+    restart: unless-stopped
+    stop_grace_period: 60s
+    volumes:
+    - ./runtime/faults:/faults
+  migrate:
+    command:
+    - sh
+    - /migrate.sh
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGDATABASE: fitness
+      PGHOST: postgres
+      PGPASSWORD: fitness
+      PGUSER: fitness
+    image: postgres:17-alpine
+    volumes:
+    - ./migrations:/migrations:ro
+    - ./infra/migrate.sh:/migrate.sh:ro
+  nginx:
+    depends_on:
+    - app-a
+    - app-b
+    image: nginx:1.28-alpine
+    ports:
+    - 127.0.0.1:8080:80
+    restart: unless-stopped
+    volumes:
+    - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+  postgres:
+    environment:
+      POSTGRES_DB: fitness
+      POSTGRES_PASSWORD: fitness
+      POSTGRES_USER: fitness
+    healthcheck:
+      interval: 2s
+      retries: 30
+      test:
+      - CMD-SHELL
+      - pg_isready -U fitness -d fitness
+      timeout: 2s
+    image: postgres:17-alpine
+    volumes:
+    - database:/var/lib/postgresql/data
+volumes:
+  database: null
+  events: null
+  analytics: null
+  checkpoints: null
+  leases: null
