@@ -224,3 +224,14 @@ th {
   color: var(--muted);
   font-weight: 500;
 }
+
+.row-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.row-actions button {
+  padding: 3px 8px;
+  font-size: 14px;
+}

@@ -42,9 +42,14 @@ LEASE_TTL_S = _int("LEASE_TTL_S", 5)
 OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "off") == "on"
 OTEL_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
 
+# Web API: the budget of one request, idempotency keys, offers of freed seats.
+REQUEST_BUDGET_S = _float("REQUEST_BUDGET_S", 5.0)
+IDEMPOTENCY_TTL_S = _int("IDEMPOTENCY_TTL_S", 86400)
+MAINTENANCE_PERIOD_S = _float("MAINTENANCE_PERIOD_S", 15.0)  # expired keys and expired offers
+RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 120)  # changing requests per user; 0 turns the limit off
+
 # Experiment modes.
-INVARIANT_MODE = os.environ.get("INVARIANT_MODE", "protected")
-RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 120)
+INVARIANT_MODE = os.environ.get("INVARIANT_MODE", "protected")  # protected | conditional | unprotected
 JWT_REVOCATION = os.environ.get("JWT_REVOCATION", "on") == "on"
 QUEUE_CAPACITY = _int("QUEUE_CAPACITY", 50)
 WORKERS = _int("WORKERS", 4)

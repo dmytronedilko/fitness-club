@@ -1,0 +1,3 @@
+instance,requests,allowed_200,refused_429
+app-a,100,60,40
+app-b,100,60,40

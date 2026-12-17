@@ -64,15 +64,27 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
   }
 
   const as = (userId: string) => ({ "X-User-Id": userId });
+  const enrollment = (id: string, action: string) => `/v1/enrollments/${encodeURIComponent(id)}/${action}`;
 
   return {
     classes: async () => (await request<Schemas["ClassList"]>("/v1/classes")).items,
     gymClass: (id: string) => request<GymClass>(`/v1/classes/${encodeURIComponent(id)}`),
-    enroll: (userId: string, body: EnrollmentCreate) =>
+    /** One attempt of the main operation. Callers repeat it with the same key, see retry.ts. */
+    enrollOnce: (userId: string, body: EnrollmentCreate, key: string) =>
       request<Enrollment>("/v1/enrollments", {
         method: "POST",
-        headers: { ...as(userId), "Content-Type": "application/json" },
+        headers: { ...as(userId), "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(8_000),
+      }),
+    /** Safe to repeat: cancelling a cancelled enrollment returns its state. */
+    cancel: (userId: string, id: string) =>
+      request<Enrollment>(enrollment(id, "cancel"), { method: "POST", headers: as(userId) }),
+    /** Accepts the offer the user is looking at: a change made meanwhile gives 412. */
+    accept: (userId: string, e: Pick<Enrollment, "id" | "version">) =>
+      request<Enrollment>(enrollment(e.id, "accept"), {
+        method: "POST",
+        headers: { ...as(userId), "If-Match": `"${e.version}"` },
       }),
     /** Every page of the list, following next_cursor until it is null. */
     allEnrollments: async (userId: string, limit = 10) => {

@@ -8,21 +8,21 @@ from ..domain.enrollment import Seats
 from ..platform import db
 from ..platform.problems import Problem
 from . import schemas
+from .budget import BudgetRoute
 
-router = APIRouter(prefix="/v1/classes")
+router = APIRouter(prefix="/v1/classes", route_class=BudgetRoute)
 
 _SELECT = """
   SELECT c.id, c.title, c.starts_at, c.duration_min, c.capacity, c.enrolled, c.cancelled,
          c.price_kopecks, c.currency,
          club.id AS club_id, club.name AS club_name, club.tz AS club_tz,
          u.id AS trainer_id, u.name AS trainer_name,
-         q.offered, q.waiting
+         c.offered, q.waiting
     FROM gym_class c
     JOIN club ON club.id = c.club_id
     JOIN app_user u ON u.id = c.trainer_id
    CROSS JOIN LATERAL (
-         SELECT count(*) FILTER (WHERE e.status = 'offered') AS offered,
-                count(*) FILTER (WHERE e.status = 'waiting') AS waiting
+         SELECT count(*) FILTER (WHERE e.status = 'waiting') AS waiting
            FROM enrollment e
           WHERE e.class_id = c.id) q
 """

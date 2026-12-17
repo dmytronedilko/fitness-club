@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { ProblemView } from "@/components/problem";
 import { useUserId } from "@/components/user";
 import { api, ApiError, type Enrollment, type EnrollmentCreate, type GymClass } from "@/lib/client";
 import { formatMoment, formatMoney } from "@/lib/format";
+import { OutcomeUnknownError, withRetry } from "@/lib/retry";
 
 export default function ClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -15,32 +16,52 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
   const [payment, setPayment] = useState<"membership" | "single">("membership");
   const [busy, setBusy] = useState(false);
   // the outcome belongs to the user who got it, so switching the user hides it
-  const [outcome, setOutcome] = useState<{ userId: string; result: Enrollment | ApiError } | null>(null);
+  const [outcome, setOutcome] = useState<{ userId: string; result: Enrollment | ApiError | OutcomeUnknownError } | null>(
+    null,
+  );
+  const [attempt, setAttempt] = useState(1);
+  // the operation whose answer is still unknown: asking again must reuse its key and body
+  const pending = useRef<{ userId: string; key: string; body: EnrollmentCreate } | null>(null);
 
   const load = useCallback(() => api.gymClass(id).then(setGymClass, setLoadError), [id]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  async function submit(onFull: EnrollmentCreate["on_full"]) {
+  function submit(onFull: EnrollmentCreate["on_full"]) {
+    // a new click is a new operation and gets a new key
+    pending.current = { userId, key: crypto.randomUUID(), body: { class_id: id, payment, on_full: onFull } };
+    void send();
+  }
+
+  async function send() {
+    const operation = pending.current;
+    if (!operation) return;
     setBusy(true);
     setOutcome(null);
+    setAttempt(1);
     try {
-      setOutcome({ userId, result: await api.enroll(userId, { class_id: id, payment, on_full: onFull }) });
+      const result = await withRetry(() => api.enrollOnce(operation.userId, operation.body, operation.key), setAttempt);
+      pending.current = null;
+      setOutcome({ userId: operation.userId, result });
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      setOutcome({ userId, result: error });
+      if (!(error instanceof ApiError) && !(error instanceof OutcomeUnknownError)) throw error;
+      if (error instanceof ApiError) pending.current = null;
+      setOutcome({ userId: operation.userId, result: error });
     } finally {
-      await load();
       setBusy(false);
+      await load();
     }
   }
 
-  if (loadError) return <ProblemView error={loadError} />;
+  // only a failed first load replaces the page: a failed refresh must not hide the outcome of an action
+  if (loadError && !gymClass) return <ProblemView error={loadError} />;
   if (!gymClass) return <p className="muted">Завантаження…</p>;
 
   const result = outcome?.userId === userId ? outcome.result : null;
   const full = gymClass.free_seats === 0;
+  // until the unknown result is settled, a new click would risk a second operation
+  const unknown = result instanceof OutcomeUnknownError;
 
   return (
     <>
@@ -76,18 +97,36 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
       </fieldset>
 
       <p className="actions">
-        <button disabled={busy || gymClass.cancelled} onClick={() => submit("reject")}>
+        <button disabled={busy || unknown || gymClass.cancelled} onClick={() => submit("reject")}>
           Записатися
         </button>
         {(full || (result instanceof ApiError && result.slug === "class-full")) && (
-          <button disabled={busy || gymClass.cancelled} onClick={() => submit("waitlist")}>
+          <button disabled={busy || unknown || gymClass.cancelled} onClick={() => submit("waitlist")}>
             Стати в чергу
           </button>
         )}
       </p>
 
+      {busy && attempt > 1 && (
+        <p className="muted" role="status">
+          Відповіді немає, повторюю запит. Спроба {attempt}…
+        </p>
+      )}
+      {result instanceof OutcomeUnknownError && (
+        <div className="problem" role="alert">
+          <strong>Результат невідомий.</strong>
+          <div>
+            Сервер не підтвердив запис після {result.attempts} спроб. Можливо, ви вже записані. Повторна перевірка
+            безпечна: другого запису вона не створить.
+          </div>
+          <p className="actions">
+            <button onClick={() => void send()}>Перевірити ще раз</button>
+            <Link href="/me">Мої записи</Link>
+          </p>
+        </div>
+      )}
       {result instanceof ApiError && <ProblemView error={result} />}
-      {result && !(result instanceof ApiError) && (
+      {result && !(result instanceof ApiError) && !(result instanceof OutcomeUnknownError) && (
         <div className="success" role="status">
           <strong>
             {result.status === "waiting" ? `Ви в черзі, ваше місце: ${result.queue_position}.` : "Ви записані."}

@@ -16,7 +16,8 @@ from fitclub.web.app import create_app
     [
         ("PUT", "/v1/enrollments", {"GET", "POST"}),
         ("DELETE", "/v1/enrollments", {"GET", "POST"}),
-        ("PATCH", "/v1/enrollments/some-id", {"GET"}),
+        ("PUT", "/v1/enrollments/some-id", {"GET", "PATCH"}),
+        ("GET", "/v1/enrollments/some-id/cancel", {"POST"}),
         ("POST", "/v1/classes", {"GET"}),
         ("DELETE", "/v1/classes/class-yoga", {"GET"}),
     ],

@@ -61,6 +61,7 @@ class Enrollment(BaseModel):
     price: Money
     queue_position: int | None
     offer_expires_at: Moment | None
+    note: str | None
     version: int
     created_at: Moment
     gym_class: ClassSummary
@@ -78,6 +79,13 @@ class EnrollmentCreate(BaseModel):
     class_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
     on_full: OnFull = OnFull.REJECT
     payment: Payment = Payment.MEMBERSHIP
+
+
+class EnrollmentUpdate(BaseModel):
+    # owner, status and version cannot be changed here: such fields are refused with 422
+    model_config = ConfigDict(extra="forbid")
+
+    note: Annotated[str | None, Field(max_length=200, pattern=r"^[^\x00]*$")]
 
 
 def money(amount_minor: int, currency: str) -> Money:

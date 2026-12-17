@@ -1,7 +1,9 @@
 """О1.3: contracts/web.openapi.yaml describes the routes the application really serves."""
 
+import pytest
 import yaml
 from conftest import REPO
+from pydantic import ValidationError
 
 from fitclub.web import schemas
 from fitclub.web.app import create_app
@@ -27,7 +29,16 @@ def test_the_same_paths_and_methods():
 
 
 def test_the_same_fields_of_the_bodies():
-    for name in ("GymClass", "Enrollment", "EnrollmentPage", "EnrollmentCreate", "Money", "Club", "ClassSummary"):
+    for name in (
+        "GymClass",
+        "Enrollment",
+        "EnrollmentPage",
+        "EnrollmentCreate",
+        "EnrollmentUpdate",
+        "Money",
+        "Club",
+        "ClassSummary",
+    ):
         described = set(CONTRACT["components"]["schemas"][name]["properties"])
         assert described == set(getattr(schemas, name).model_fields), name
 
@@ -41,8 +52,17 @@ def test_every_request_example_is_a_valid_body():
         schemas.EnrollmentCreate.model_validate(example["value"])
 
 
+def test_the_update_examples():
+    examples = CONTRACT["paths"]["/v1/enrollments/{id}"]["patch"]["requestBody"]["content"]["application/json"]
+    schemas.EnrollmentUpdate.model_validate(examples["examples"]["normal"]["value"])
+    with pytest.raises(ValidationError):
+        schemas.EnrollmentUpdate.model_validate(examples["examples"]["forbidden"]["value"])
+
+
 def test_roles_for_the_check_of_the_course():
     paths = CONTRACT["paths"]
     assert paths["/v1/enrollments"]["post"]["x-course"] == "main"
     assert paths["/v1/enrollments"]["get"]["x-course"] == "list"
     assert paths["/v1/enrollments/{id}"]["get"]["x-course"] == "object"
+    assert paths["/v1/enrollments/{id}"]["patch"]["x-course"] == "update"
+    assert paths["/v1/enrollments/{id}/cancel"]["post"]["x-course"] == "cancel"

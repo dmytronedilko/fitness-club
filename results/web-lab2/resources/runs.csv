@@ -1,0 +1,5 @@
+scenario,answer,count,p50_ms,max_ms,retry_after
+statement_timeout,503 database-timeout,1,2075,2075,1
+pool_exhaustion,503 database-timeout,10,2106,2113,1
+pool_exhaustion,503 pool-exhausted,30,2084,2093,1
+request_budget,503 request-timeout,1,5011,5011,1

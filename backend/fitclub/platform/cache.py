@@ -10,7 +10,9 @@ _client: Redis | None = None
 def client() -> Redis:
     global _client
     if _client is None:
-        _client = Redis.from_url(config.REDIS_URL, decode_responses=True)
+        _client = Redis.from_url(
+            config.REDIS_URL, decode_responses=True, socket_timeout=0.5, socket_connect_timeout=0.5
+        )
     return _client
 
 

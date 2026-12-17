@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 650" width="900" height="650" font-family="PT Serif, serif" font-size="15">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="25" y="16" width="170" height="52" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="110" y="39" text-anchor="middle" font-weight="bold">Клієнт</text><text x="110" y="57" text-anchor="middle" font-size="12" fill="#444">Next.js</text>
+<line x1="110" y1="68" x2="110" y2="630" stroke="#c2c2c2" stroke-dasharray="4 4"/>
+<rect x="260" y="16" width="170" height="52" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="345" y="39" text-anchor="middle" font-weight="bold">app-a</text><text x="345" y="57" text-anchor="middle" font-size="12" fill="#444">екземпляр API</text>
+<line x1="345" y1="68" x2="345" y2="630" stroke="#c2c2c2" stroke-dasharray="4 4"/>
+<rect x="480" y="16" width="170" height="52" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="565" y="39" text-anchor="middle" font-weight="bold">app-b</text><text x="565" y="57" text-anchor="middle" font-size="12" fill="#444">екземпляр API</text>
+<line x1="565" y1="68" x2="565" y2="630" stroke="#c2c2c2" stroke-dasharray="4 4"/>
+<rect x="705" y="16" width="170" height="52" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="790" y="39" text-anchor="middle" font-weight="bold">PostgreSQL</text><text x="790" y="57" text-anchor="middle" font-size="12" fill="#444">запис + ключ</text>
+<line x1="790" y1="68" x2="790" y2="630" stroke="#c2c2c2" stroke-dasharray="4 4"/>
+<path d="M110 112 L345 112" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="227.5" y="104" text-anchor="middle" font-size="13" fill="#333">POST /v1/enrollments, ключ K</text>
+<path d="M345 156 L790 156" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="567.5" y="148" text-anchor="middle" font-size="13" fill="#333">BEGIN; захопити K</text>
+<rect x="690.0" y="174" width="200" height="82" rx="8" fill="#fff7e0" stroke="#333"/>
+<text x="790" y="196" text-anchor="middle" font-size="13">одна транзакція:</text>
+<text x="790" y="213" text-anchor="middle" font-size="13">рядок ключа K,</text>
+<text x="790" y="230" text-anchor="middle" font-size="13">місце + enrollment,</text>
+<text x="790" y="247" text-anchor="middle" font-size="13">відповідь 201 для K</text>
+<path d="M345 290 L790 290" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="567.5" y="282" text-anchor="middle" font-size="13" fill="#333">COMMIT</text>
+<rect x="235.0" y="310" width="220" height="65" rx="8" fill="#f7ecec" stroke="#333"/>
+<text x="345" y="332" text-anchor="middle" font-size="13">fault: after_commit_before_response</text>
+<text x="345" y="349" text-anchor="middle" font-size="13">процес завершується,</text>
+<text x="345" y="366" text-anchor="middle" font-size="13">відповідь не надіслано</text>
+<path d="M345 410 L110 410" fill="none" stroke="#333" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="227.5" y="402" text-anchor="middle" font-size="13" fill="#333">з'єднання обірвано (502)</text>
+<rect x="15.0" y="428" width="190" height="48" rx="8" fill="#f3f5f8" stroke="#333"/>
+<text x="110" y="450" text-anchor="middle" font-size="13">пауза: Retry-After</text>
+<text x="110" y="467" text-anchor="middle" font-size="13">+ backoff із jitter</text>
+<path d="M110 510 L565 510" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="337.5" y="502" text-anchor="middle" font-size="13" fill="#333">повтор: те саме тіло, той самий ключ K</text>
+<path d="M565 550 L790 550" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="677.5" y="542" text-anchor="middle" font-size="13" fill="#333">ключ K уже є, відбиток збігається</text>
+<path d="M790 585 L565 585" fill="none" stroke="#333" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="677.5" y="577" text-anchor="middle" font-size="13" fill="#333">збережена відповідь 201</text>
+<path d="M565 620 L110 620" fill="none" stroke="#333" stroke-dasharray="6 4" marker-end="url(#a)"/>
+<text x="337.5" y="612" text-anchor="middle" font-size="13" fill="#333">201, Idempotency-Replayed: true</text>
+</svg>

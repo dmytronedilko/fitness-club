@@ -1,0 +1,33 @@
+Limit  (cost=2935.49..74462.07 rows=21 width=188) (actual time=3.008..3.012 rows=21 loops=1)
+  Buffers: shared hit=1660
+  ->  Result  (cost=2935.49..1699137.19 rows=498 width=188) (actual time=3.007..3.011 rows=21 loops=1)
+        Buffers: shared hit=1660
+        ->  Sort  (cost=2935.49..2936.74 rows=498 width=188) (actual time=3.007..3.008 rows=21 loops=1)
+              Sort Key: e.created_at DESC, e.id DESC
+              Sort Method: top-N heapsort  Memory: 36kB
+              Buffers: shared hit=1660
+              ->  Nested Loop  (cost=7.50..2922.06 rows=498 width=188) (actual time=0.024..2.923 rows=500 loops=1)
+                    Join Filter: (club.id = c.club_id)
+                    Buffers: shared hit=1660
+                    ->  Seq Scan on club  (cost=0.00..1.01 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=1)
+                          Buffers: shared hit=1
+                    ->  Hash Join  (cost=7.50..2914.83 rows=498 width=163) (actual time=0.023..2.860 rows=500 loops=1)
+                          Hash Cond: (e.class_id = c.id)
+                          Buffers: shared hit=1659
+                          ->  Seq Scan on enrollment e  (cost=0.00..2906.00 rows=498 width=135) (actual time=0.001..2.756 rows=500 loops=1)
+                                Filter: (user_id = 'user-7'::text)
+                                Rows Removed by Filter: 99500
+                                Buffers: shared hit=1656
+                          ->  Hash  (cost=5.00..5.00 rows=200 width=37) (actual time=0.021..0.021 rows=200 loops=1)
+                                Buckets: 1024  Batches: 1  Memory Usage: 23kB
+                                Buffers: shared hit=3
+                                ->  Seq Scan on gym_class c  (cost=0.00..5.00 rows=200 width=37) (actual time=0.001..0.010 rows=200 loops=1)
+                                      Buffers: shared hit=3
+        SubPlan 1
+          ->  Aggregate  (cost=3406.00..3406.01 rows=1 width=8) (never executed)
+                ->  Seq Scan on enrollment ahead  (cost=0.00..3406.00 rows=1 width=0) (never executed)
+                      Filter: ((queue_pos <= e.queue_pos) AND (class_id = e.class_id) AND (status = 'waiting'::text))
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.072 ms
+Execution Time: 3.019 ms

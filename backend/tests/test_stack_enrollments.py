@@ -58,6 +58,7 @@ class Stand:
 
     def close(self) -> None:
         like = self.tag + "-%"
+        self.db.execute("DELETE FROM idempotency_key WHERE user_id LIKE %s", (like,))
         self.db.execute("DELETE FROM enrollment WHERE user_id LIKE %s", (like,))
         self.db.execute("DELETE FROM gym_class WHERE id LIKE %s", (like,))
         self.db.execute("DELETE FROM membership WHERE member_id LIKE %s", (like,))
@@ -73,7 +74,8 @@ def stand():
 
 
 def enroll(user: str, class_id: str, base: str = WEB, **fields) -> httpx.Response:
-    return httpx.post(f"{base}/v1/enrollments", json={"class_id": class_id, **fields}, headers={"X-User-Id": user})
+    headers = {"X-User-Id": user, "Idempotency-Key": str(uuid.uuid4())}
+    return httpx.post(f"{base}/v1/enrollments", json={"class_id": class_id, **fields}, headers=headers)
 
 
 def get(path: str, user: str, base: str = WEB, **params) -> httpx.Response:

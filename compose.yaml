@@ -33,7 +33,13 @@ x-app: &app
     OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
     INVARIANT_MODE: ${INVARIANT_MODE:-protected}
     POOL_SIZE: ${POOL_SIZE:-10}
+    POOL_MIN: ${POOL_MIN:-1}
     RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-120}
+    POOL_TIMEOUT_S: ${POOL_TIMEOUT_S:-2}
+    STATEMENT_TIMEOUT_MS: ${STATEMENT_TIMEOUT_MS:-2000}
+    REQUEST_BUDGET_S: ${REQUEST_BUDGET_S:-5}
+    IDEMPOTENCY_TTL_S: ${IDEMPOTENCY_TTL_S:-86400}
+    MAINTENANCE_PERIOD_S: ${MAINTENANCE_PERIOD_S:-15}
     JWT_REVOCATION: ${JWT_REVOCATION:-on}
     QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
     WORKERS: ${WORKERS:-4}
@@ -474,7 +480,7 @@ services:
 
   # ------------------------------------------------------------------- extras
   redis:
-    profiles: [extras]
+    profiles: [core, extras]
     image: redis:8.10.2
     ports:
       - "${REDIS_PORT:-6379}:6379"

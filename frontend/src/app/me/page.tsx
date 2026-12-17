@@ -27,6 +27,23 @@ function describe(e: Enrollment): string {
 export default function MyEnrollmentsPage() {
   const userId = useUserId();
   const [loaded, setLoaded] = useState<{ userId: string; result: Enrollment[] | ApiError } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<ApiError | null>(null);
+  const [revision, setRevision] = useState(0);
+
+  async function act(action: () => Promise<Enrollment>) {
+    setBusy(true);
+    setActionError(null);
+    try {
+      await action();
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      setActionError(error);
+    } finally {
+      setRevision((n) => n + 1); // after a refusal too: it usually means the list is out of date
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     let stale = false;
@@ -37,7 +54,7 @@ export default function MyEnrollmentsPage() {
     return () => {
       stale = true;
     };
-  }, [userId]);
+  }, [userId, revision]);
 
   const result = loaded?.userId === userId ? loaded.result : null;
 
@@ -46,6 +63,7 @@ export default function MyEnrollmentsPage() {
       <h1>Мої записи</h1>
       {!result && <p className="muted">Завантаження…</p>}
       {result instanceof ApiError && <ProblemView error={result} />}
+      {actionError && <ProblemView error={actionError} />}
       {Array.isArray(result) && result.length === 0 && (
         <p className="muted">
           Записів ще немає. <Link href="/">Обрати тренування</Link>
@@ -62,6 +80,7 @@ export default function MyEnrollmentsPage() {
                 <th>Клуб</th>
                 <th>Стан</th>
                 <th>Оплата</th>
+                <th>Дії</th>
               </tr>
             </thead>
             <tbody>
@@ -74,6 +93,18 @@ export default function MyEnrollmentsPage() {
                   <td>{e.gym_class.club.name}</td>
                   <td>{describe(e)}</td>
                   <td>{e.payment === "membership" ? "абонемент" : formatMoney(e.price)}</td>
+                  <td className="row-actions">
+                    {e.status === "offered" && (
+                      <button disabled={busy} onClick={() => void act(() => api.accept(userId, e))}>
+                        Прийняти
+                      </button>
+                    )}
+                    {["waiting", "offered", "enrolled"].includes(e.status) && (
+                      <button disabled={busy} onClick={() => void act(() => api.cancel(userId, e.id))}>
+                        Скасувати
+                      </button>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>

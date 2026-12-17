@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "medians": {
+    "protected/scarce": {
+      "requests_per_s": 806.7,
+      "p50_ms": 45.3,
+      "p95_ms": 75.5,
+      "enrolled": 50,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "protected/plenty": {
+      "requests_per_s": 551.3,
+      "p50_ms": 73.0,
+      "p95_ms": 124.0,
+      "enrolled": 600,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "protected/sustained": {
+      "requests_per_s": 493.7,
+      "p50_ms": 51.1,
+      "p95_ms": 244.6,
+      "enrolled": 50,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "conditional/scarce": {
+      "requests_per_s": 334.7,
+      "p50_ms": 74.1,
+      "p95_ms": 310.9,
+      "enrolled": 50,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "conditional/plenty": {
+      "requests_per_s": 699.0,
+      "p50_ms": 53.5,
+      "p95_ms": 112.3,
+      "enrolled": 600,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "conditional/sustained": {
+      "requests_per_s": 409.6,
+      "p50_ms": 60.9,
+      "p95_ms": 290.8,
+      "enrolled": 50,
+      "unavailable_503": 0,
+      "runs_over_capacity": 0
+    },
+    "unprotected/scarce": {
+      "requests_per_s": 347.0,
+      "p50_ms": 73.6,
+      "p95_ms": 314.8,
+      "enrolled": 68,
+      "unavailable_503": 0,
+      "runs_over_capacity": 5
+    }
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:58:14+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      3.4,
+      4.0
+    ],
+    "other_running_containers": 0
+  }
+}

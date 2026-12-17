@@ -1,0 +1,6 @@
+run,first_attempt_app_a,committed_before_retry,fault_hit_in_log,retry_app_b,replayed,same_id,rows_after,app_a_ready_again_s
+1,RemoteProtocolError,1,True,201,true,True,1,0.6
+2,RemoteProtocolError,1,True,201,true,True,1,0.7
+3,RemoteProtocolError,1,True,201,true,True,1,1.0
+4,RemoteProtocolError,1,True,201,true,True,1,1.3
+5,RemoteProtocolError,1,True,201,true,True,1,1.9

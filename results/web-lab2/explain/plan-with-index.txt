@@ -1,0 +1,28 @@
+Limit  (cost=0.42..71664.34 rows=21 width=188) (actual time=0.023..0.131 rows=21 loops=1)
+  Buffers: shared hit=29
+  ->  Nested Loop  (cost=0.42..1702871.68 rows=499 width=188) (actual time=0.022..0.130 rows=21 loops=1)
+        Join Filter: (club.id = c.club_id)
+        Buffers: shared hit=29
+        ->  Nested Loop  (cost=0.42..3261.70 rows=499 width=163) (actual time=0.021..0.126 rows=21 loops=1)
+              Join Filter: (c.id = e.class_id)
+              Rows Removed by Join Filter: 1869
+              Buffers: shared hit=28
+              ->  Index Scan using enrollment_of_user on enrollment e  (cost=0.42..1765.14 rows=499 width=135) (actual time=0.002..0.007 rows=21 loops=1)
+                    Index Cond: (user_id = 'user-7'::text)
+                    Buffers: shared hit=25
+              ->  Materialize  (cost=0.00..6.00 rows=200 width=37) (actual time=0.000..0.002 rows=90 loops=21)
+                    Buffers: shared hit=3
+                    ->  Seq Scan on gym_class c  (cost=0.00..5.00 rows=200 width=37) (actual time=0.001..0.006 rows=100 loops=1)
+                          Buffers: shared hit=3
+        ->  Materialize  (cost=0.00..1.01 rows=1 width=32) (actual time=0.000..0.000 rows=1 loops=21)
+              Buffers: shared hit=1
+              ->  Seq Scan on club  (cost=0.00..1.01 rows=1 width=32) (actual time=0.000..0.000 rows=1 loops=1)
+                    Buffers: shared hit=1
+        SubPlan 1
+          ->  Aggregate  (cost=3406.00..3406.01 rows=1 width=8) (never executed)
+                ->  Seq Scan on enrollment ahead  (cost=0.00..3406.00 rows=1 width=0) (never executed)
+                      Filter: ((queue_pos <= e.queue_pos) AND (class_id = e.class_id) AND (status = 'waiting'::text))
+Planning:
+  Buffers: shared hit=4
+Planning Time: 0.071 ms
+Execution Time: 0.137 ms

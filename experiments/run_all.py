@@ -12,6 +12,13 @@ HERE = Path(__file__).resolve().parent
 RESULTS = HERE.parent / "results"
 
 EXPERIMENTS = [
+    ("web-lab2/invariant", "web_lab2/invariant.py"),
+    ("web-lab2/lost-response", "web_lab2/lost_response.py"),
+    ("web-lab2/offers", "web_lab2/offers.py"),
+    ("web-lab2/rate-limit", "web_lab2/rate_limit.py"),
+    ("web-lab2/resources", "web_lab2/resources.py"),
+    ("web-lab2/explain", "web_lab2/explain.py"),
+    ("web-lab2/compare", "web_lab2/compare.py"),
     ("dpc-lab1/overload", "dpc_lab1/overload.py"),
     ("dpc-lab1/race", "dpc_lab1/race.py"),
     ("dpc-lab1/shutdown", "dpc_lab1/shutdown.py"),

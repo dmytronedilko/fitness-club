@@ -43,7 +43,7 @@ test("Problem Details become an ApiError with the type and the request id", asyn
       "application/problem+json",
     ),
   );
-  await assert.rejects(client.enroll("u1", { class_id: "c1" }), (error: unknown) => {
+  await assert.rejects(client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), (error: unknown) => {
     assert.ok(error instanceof ApiError);
     assert.deepEqual(
       [error.status, error.slug, error.title, error.detail, error.requestId],

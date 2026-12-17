@@ -3,7 +3,8 @@
 web:
   openapi: contracts/web.openapi.yaml
   base: http://localhost:8080
-  items: [О1.5, О1.6, Д1.1, Д1.2, Д1.3, Д1.4, Д1.5]
+  items: [О1.5, О1.6, Д1.1, Д1.2, Д1.3, Д1.4, Д1.5, О2.3, О2.4, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, Д2.7]
+  rate_limit: 120
   instances:
     app-a: "http://localhost:8001"
     app-b: "http://localhost:8002"

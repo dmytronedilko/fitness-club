@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FitClub — Web API
-  version: 0.2.0
+  version: 0.3.0
   description: |
     API відвідувача й тренера, доступний через nginx (`app-a`, `app-b`).
     Помилки — Problem Details (RFC 9457, `application/problem+json`).
@@ -168,9 +168,24 @@ paths:
         `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
         Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
         `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+
+        `Idempotency-Key` обов'язковий (немає — 400). Ключ, відбиток тіла й відповідь зберігаються в
+        транзакції предметної зміни на 24 години. Повтор із тим самим тілом повертає збережену
+        відповідь (успішну або 404/409 предметного правила) з `Idempotency-Replayed: true`; з іншим
+        тілом — 422 `idempotency-key-reused`; поки перший запит виконується — 409
+        `idempotency-key-in-progress` з `Retry-After`.
       x-course: main
       security:
         - userId: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Ключ ідемпотентності, новий для кожної нової операції (зазвичай UUID)
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
       requestBody:
         required: true
         content:
@@ -209,6 +224,12 @@ paths:
               description: Адреса створеного запису
               schema:
                 type: string
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Idempotency-Replayed:
+              description: "`true`, якщо це збережена відповідь на попередній запит із тим самим ключем"
+              schema:
+                type: string
             X-Request-ID:
               $ref: "#/components/headers/RequestId"
           content:
@@ -225,6 +246,7 @@ paths:
                     price: {amount_minor: 0, currency: UAH}
                     queue_position: null
                     offer_expires_at: null
+                    note: null
                     version: 1
                     created_at: "2026-12-17T18:04:11.512Z"
                     gym_class:
@@ -241,6 +263,7 @@ paths:
                     price: {amount_minor: 0, currency: UAH}
                     queue_position: 1
                     offer_expires_at: null
+                    note: null
                     version: 1
                     created_at: "2026-12-17T18:05:02.114Z"
                     gym_class:
@@ -258,6 +281,10 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Exhausted"
   /v1/enrollments/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -271,6 +298,9 @@ paths:
       responses:
         "200":
           description: Запис
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
           content:
             application/json:
               schema:
@@ -279,6 +309,135 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+    patch:
+      tags: [enrollments]
+      operationId: updateEnrollment
+      summary: Змінити нотатку для тренера (умовна зміна)
+      description: |
+        Потребує `If-Match` з `ETag` поточної версії: без заголовка — 428, застаріла версія — 412.
+        Версію перевіряє та сама інструкція `UPDATE`, що записує зміну. Поля власника, стану й
+        версії — 422.
+      x-course: update
+      security:
+        - userId: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentUpdate"
+            examples:
+              normal:
+                summary: Дозволена зміна
+                value:
+                  note: Прийду на 5 хвилин пізніше
+              forbidden:
+                summary: Спроба змінити стан — 422
+                value:
+                  status: enrolled
+      responses:
+        "200":
+          description: Змінений запис
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/enrollments/{id}/cancel:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [enrollments]
+      operationId: cancelEnrollment
+      summary: Скасувати запис; звільнене місце пропонується першому в черзі
+      description: |
+        Скасування, звільнення місця та пропозиція першому в черзі — одна транзакція. Повторне
+        скасування повертає вже зафіксований стан і нічого не звільняє. Прострочену пропозицію
+        скасувати не можна — 409 `enrollment-not-active`.
+      x-course: cancel
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Стан запису після скасування
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/enrollments/{id}/accept:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [enrollments]
+      operationId: acceptOffer
+      summary: Прийняти запропоноване місце
+      description: |
+        Потребує `If-Match`. Версія, стан `offered` і строк пропозиції перевіряються тією самою
+        інструкцією `UPDATE`, що переводить запис у `enrolled`. 409: `no-open-offer`,
+        `offer-expired`, `class-started`, `class-cancelled`.
+      security:
+        - userId: []
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      responses:
+        "200":
+          description: Місце прийнято
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Exhausted"
 
 components:
   securitySchemes:
@@ -290,6 +449,13 @@ components:
         Ідентифікатор заздалегідь створеного користувача. Діє до ЛР3, де його замінить вхід.
         Демокористувачі: `u-visitor1`, `u-visitor2`.
   parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: false
+      description: "`ETag` версії, яку клієнт змінює. Без заголовка — 428"
+      schema:
+        type: string
     Id:
       name: id
       in: path
@@ -297,6 +463,10 @@ components:
       schema:
         type: string
   headers:
+    ETag:
+      description: Версія запису для `If-Match`, наприклад `"3"`
+      schema:
+        type: string
     RetryAfter:
       description: Через скільки секунд повторити
       schema:
@@ -422,7 +592,7 @@ components:
     Enrollment:
       type: object
       required:
-        [id, class_id, status, payment, price, queue_position, offer_expires_at, version, created_at, gym_class]
+        [id, class_id, status, payment, price, queue_position, offer_expires_at, note, version, created_at, gym_class]
       properties:
         id:
           type: string
@@ -444,6 +614,10 @@ components:
           type: [string, "null"]
           format: date-time
           description: До якого моменту (не включно) можна прийняти пропозицію, лише для `offered`
+        note:
+          type: [string, "null"]
+          maxLength: 200
+          description: Нотатка відвідувача для тренера
         version:
           type: integer
           minimum: 1
@@ -479,6 +653,14 @@ components:
           type: string
           enum: [membership, single]
           default: membership
+    EnrollmentUpdate:
+      type: object
+      additionalProperties: false
+      required: [note]
+      properties:
+        note:
+          type: [string, "null"]
+          maxLength: 200
     Health:
       type: object
       required: [status]
@@ -557,6 +739,62 @@ components:
                 instance: /v1/enrollments
                 errors:
                   - {field: body.user_id, message: Extra inputs are not permitted}
+    PreconditionFailed:
+      description: Версія в `If-Match` застаріла
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            version-mismatch:
+              value:
+                type: https://fitclub.example/problems/version-mismatch
+                title: The enrollment has changed
+                status: 412
+    PreconditionRequired:
+      description: Немає `If-Match`
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            precondition-required:
+              value:
+                type: https://fitclub.example/problems/precondition-required
+                title: If-Match is required
+                status: 428
+    TooManyRequests:
+      description: Перевищено ліміт змінювальних запитів користувача, спільний для екземплярів
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            too-many-requests:
+              value:
+                type: https://fitclub.example/problems/too-many-requests
+                title: Too many changing requests
+                status: 429
+    Exhausted:
+      description: |
+        Вичерпано ресурс: з'єднання пулу, час інструкції або бюджет запиту, чи база недоступна.
+        Запит можна повторити з тим самим `Idempotency-Key`
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            pool-exhausted:
+              value:
+                type: https://fitclub.example/problems/pool-exhausted
+                title: No database connection became free in time
+                status: 503
     BadGateway:
       description: Жоден екземпляр API не відповів (відповідь формує nginx)
     Unavailable:

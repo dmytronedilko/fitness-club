@@ -1,0 +1,55 @@
+{
+  "passed": true,
+  "rows": 100000,
+  "rows_of_the_user": 500,
+  "repeats": 15,
+  "query": "SELECT e.id, e.class_id, e.status, e.payment, e.price_kopecks, e.currency, e.offer_expires_at, e.note, e.version, e.created_at, CASE WHEN e.status = 'waiting' THEN ( SELECT count(*) FROM enrollment ahead WHERE ahead.class_id = e.class_id AND ahead.status = 'waiting' AND ahead.queue_pos <= e.queue_pos) END AS queue_position, c.title, c.starts_at, club.id AS club_id, club.name AS club_name, club.tz AS club_tz FROM enrollment e JOIN gym_class c ON c.id = e.class_id JOIN club ON club.id = c.club_id WHERE e.user_id = 'user-7' ORDER BY e.created_at DESC, e.id DESC LIMIT 21",
+  "without_index": {
+    "median_ms": 3.018,
+    "min_ms": 2.981,
+    "max_ms": 3.106,
+    "shared_buffers": 1660,
+    "nodes": [
+      "Limit",
+      "Result",
+      "Sort",
+      "Nested Loop",
+      "Seq Scan on club",
+      "Hash Join",
+      "Seq Scan on enrollment",
+      "Hash",
+      "Seq Scan on gym_class",
+      "Aggregate",
+      "Seq Scan on enrollment"
+    ]
+  },
+  "with_index": {
+    "median_ms": 0.147,
+    "min_ms": 0.136,
+    "max_ms": 0.165,
+    "shared_buffers": 29,
+    "nodes": [
+      "Limit",
+      "Nested Loop",
+      "Nested Loop",
+      "Index Scan using enrollment_of_user",
+      "Materialize",
+      "Seq Scan on gym_class",
+      "Materialize",
+      "Seq Scan on club",
+      "Aggregate",
+      "Seq Scan on enrollment"
+    ]
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:48:43+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.8,
+      3.3,
+      4.6
+    ],
+    "other_running_containers": 0
+  }
+}

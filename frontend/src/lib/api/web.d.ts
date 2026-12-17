@@ -112,6 +112,12 @@ export interface paths {
          *     `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
          *     Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
          *     `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+         *
+         *     `Idempotency-Key` обов'язковий (немає — 400). Ключ, відбиток тіла й відповідь зберігаються в
+         *     транзакції предметної зміни на 24 години. Повтор із тим самим тілом повертає збережену
+         *     відповідь (успішну або 404/409 предметного правила) з `Idempotency-Replayed: true`; з іншим
+         *     тілом — 422 `idempotency-key-reused`; поки перший запит виконується — 409
+         *     `idempotency-key-in-progress` з `Retry-After`.
          */
         post: operations["createEnrollment"];
         delete?: never;
@@ -133,6 +139,60 @@ export interface paths {
         get: operations["getEnrollment"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Змінити нотатку для тренера (умовна зміна)
+         * @description Потребує `If-Match` з `ETag` поточної версії: без заголовка — 428, застаріла версія — 412.
+         *     Версію перевіряє та сама інструкція `UPDATE`, що записує зміну. Поля власника, стану й
+         *     версії — 422.
+         */
+        patch: operations["updateEnrollment"];
+        trace?: never;
+    };
+    "/v1/enrollments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Скасувати запис; звільнене місце пропонується першому в черзі
+         * @description Скасування, звільнення місця та пропозиція першому в черзі — одна транзакція. Повторне
+         *     скасування повертає вже зафіксований стан і нічого не звільняє. Прострочену пропозицію
+         *     скасувати не можна — 409 `enrollment-not-active`.
+         */
+        post: operations["cancelEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Прийняти запропоноване місце
+         * @description Потребує `If-Match`. Версія, стан `offered` і строк пропозиції перевіряються тією самою
+         *     інструкцією `UPDATE`, що переводить запис у `enrolled`. 409: `no-open-offer`,
+         *     `offer-expired`, `class-started`, `class-cancelled`.
+         */
+        post: operations["acceptOffer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -213,6 +273,8 @@ export interface components {
              * @description До якого моменту (не включно) можна прийняти пропозицію, лише для `offered`
              */
             offer_expires_at: string | null;
+            /** @description Нотатка відвідувача для тренера */
+            note: string | null;
             version: number;
             /** Format: date-time */
             created_at: string;
@@ -235,6 +297,9 @@ export interface components {
              * @enum {string}
              */
             payment: "membership" | "single";
+        };
+        EnrollmentUpdate: {
+            note: string | null;
         };
         Health: {
             status: string;
@@ -287,6 +352,47 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description Версія в `If-Match` застаріла */
+        PreconditionFailed: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Немає `If-Match` */
+        PreconditionRequired: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Перевищено ліміт змінювальних запитів користувача, спільний для екземплярів */
+        TooManyRequests: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description Вичерпано ресурс: з'єднання пулу, час інструкції або бюджет запиту, чи база недоступна.
+         *     Запит можна повторити з тим самим `Idempotency-Key`
+         */
+        Exhausted: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Жоден екземпляр API не відповів (відповідь формує nginx) */
         BadGateway: {
             headers: {
@@ -306,10 +412,14 @@ export interface components {
         };
     };
     parameters: {
+        /** @description `ETag` версії, яку клієнт змінює. Без заголовка — 428 */
+        IfMatch: string;
         Id: string;
     };
     requestBodies: never;
     headers: {
+        /** @description Версія запису для `If-Match`, наприклад `"3"` */
+        ETag: string;
         /** @description Через скільки секунд повторити */
         RetryAfter: number;
         /** @description Ідентифікатор запиту для журналу */
@@ -456,7 +566,10 @@ export interface operations {
     createEnrollment: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description Ключ ідемпотентності, новий для кожної нової операції (зазвичай UUID) */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -471,6 +584,9 @@ export interface operations {
                 headers: {
                     /** @description Адреса створеного запису */
                     Location?: string;
+                    ETag: components["headers"]["ETag"];
+                    /** @description `true`, якщо це збережена відповідь на попередній запит із тим самим ключем */
+                    "Idempotency-Replayed"?: string;
                     "X-Request-ID": components["headers"]["RequestId"];
                     [name: string]: unknown;
                 };
@@ -483,6 +599,8 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Exhausted"];
         };
     };
     getEnrollment: {
@@ -499,6 +617,7 @@ export interface operations {
             /** @description Запис */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -507,6 +626,106 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    updateEnrollment: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `ETag` версії, яку клієнт змінює. Без заголовка — 428 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Змінений запис */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    cancelEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан запису після скасування */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    acceptOffer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description `ETag` версії, яку клієнт змінює. Без заголовка — 428 */
+                "If-Match"?: components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Місце прийнято */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Exhausted"];
         };
     };
 }

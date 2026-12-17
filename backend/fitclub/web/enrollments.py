@@ -1,24 +1,34 @@
-"""Enrollments: the main operation (take a seat or join the waiting list) and reading own rows."""
+"""Enrollments: taking a seat or joining the waiting list, cancelling, accepting an offered seat."""
 
-import uuid
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi.responses import JSONResponse
 from psycopg import AsyncConnection
 
-from ..domain import enrollment as rules
-from ..domain import time_rules
-from ..platform import db
-from ..platform.problems import Problem
+from ..platform import db, idempotency, ratelimit
+from ..platform.faults import fault
+from ..platform.problems import MEDIA_TYPE, Problem
+from . import conditional, schemas, seats
 from . import cursor as cursors
-from . import schemas
+from .budget import BudgetRoute
 from .identity import UserId
 
-router = APIRouter(prefix="/v1/enrollments")
+router = APIRouter(prefix="/v1/enrollments", route_class=BudgetRoute)
+
+
+async def changing_user(user_id: UserId) -> str:
+    """The user of a request that changes something: counted against the shared rate limit."""
+    await ratelimit.check(user_id)
+    return user_id
+
+
+ChangingUser = Annotated[str, Depends(changing_user)]
+IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 _SELECT = """
   SELECT e.id, e.class_id, e.status, e.payment, e.price_kopecks, e.currency,
-         e.offer_expires_at, e.version, e.created_at,
+         e.offer_expires_at, e.note, e.version, e.created_at,
          CASE WHEN e.status = 'waiting' THEN (
               SELECT count(*) FROM enrollment ahead
                WHERE ahead.class_id = e.class_id AND ahead.status = 'waiting' AND ahead.queue_pos <= e.queue_pos)
@@ -40,6 +50,7 @@ def _to_enrollment(row: dict[str, Any]) -> schemas.Enrollment:
         price=schemas.money(row["price_kopecks"], row["currency"]),
         queue_position=row["queue_position"],
         offer_expires_at=row["offer_expires_at"],
+        note=row["note"],
         version=row["version"],
         created_at=row["created_at"],
         gym_class=schemas.ClassSummary(
@@ -48,105 +59,57 @@ def _to_enrollment(row: dict[str, Any]) -> schemas.Enrollment:
     )
 
 
-async def _one(conn: AsyncConnection, enrollment_id: str, user_id: str) -> schemas.Enrollment | None:
+def _not_found() -> Problem:
+    return Problem(404, "enrollment-not-found", "Enrollment not found")
+
+
+async def _one(conn: AsyncConnection, enrollment_id: str, user_id: str) -> schemas.Enrollment:
     # the owner is part of the query: somebody else's row is indistinguishable from a missing one
+    if "\x00" in enrollment_id:  # PostgreSQL text cannot hold NUL; such a row does not exist
+        raise _not_found()
     row = await (
         await conn.execute(_SELECT + " WHERE e.id = %s AND e.user_id = %s", (enrollment_id, user_id))
     ).fetchone()
-    return _to_enrollment(row) if row else None
-
-
-async def _check_membership(conn: AsyncConnection, user_id: str, gym_class: dict[str, Any]) -> None:
-    row = await (
-        await conn.execute("SELECT class_credits, valid_until FROM membership WHERE member_id = %s", (user_id,))
-    ).fetchone()
     if row is None:
-        reason = "The user has no membership"
-    elif not time_rules.membership_valid(gym_class["starts_at"], row["valid_until"], gym_class["tz"]):
-        reason = f"The membership is valid until {row['valid_until']} inclusive, the class is later"
-    elif row["class_credits"] == 0:
-        reason = "The membership has no class credits left"
-    else:
-        return
-    raise Problem(409, "membership-not-usable", "Membership cannot be used", reason + "; payment=single is possible")
+        raise _not_found()
+    return _to_enrollment(row)
 
 
-async def enroll(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate) -> str:
-    """Check the class, take the seat and insert the enrollment. Runs inside the caller's transaction.
-
-    The row of the class is locked first, so everything read below stays true until the commit.
-    """
-    gym_class = await (
-        await conn.execute(
-            """SELECT c.starts_at, c.capacity, c.enrolled, c.cancelled, c.price_kopecks, c.currency, club.tz
-                 FROM gym_class c JOIN club ON club.id = c.club_id
-                WHERE c.id = %s
-                  FOR UPDATE OF c""",
-            (body.class_id,),
-        )
-    ).fetchone()
-    if gym_class is None:
-        raise Problem(404, "class-not-found", "Class not found")
-    if gym_class["cancelled"]:
-        raise Problem(409, "class-cancelled", "The class is cancelled")
-
-    # read after the lock is granted: waiting for it may have taken time
-    now = (await (await conn.execute("SELECT clock_timestamp() AS now")).fetchone())["now"]
-    if time_rules.has_started(now, gym_class["starts_at"]):
-        raise Problem(409, "class-started", "The class has already started")
-
-    queue = await (
-        await conn.execute(
-            """SELECT count(*) FILTER (WHERE status = 'offered') AS offered,
-                      count(*) FILTER (WHERE status = 'waiting') AS waiting,
-                      count(*) FILTER (WHERE user_id = %(user)s
-                                         AND status IN ('waiting', 'offered', 'enrolled')) AS own,
-                      coalesce(max(queue_pos), 0) + 1 AS next_pos
-                 FROM enrollment
-                WHERE class_id = %(class)s""",
-            {"user": user_id, "class": body.class_id},
-        )
-    ).fetchone()
-    if queue["own"]:
-        raise Problem(409, "already-enrolled", "Already enrolled or waiting for this class")
-    if body.payment is rules.Payment.MEMBERSHIP:
-        await _check_membership(conn, user_id, gym_class)
-
-    seats = rules.Seats(gym_class["capacity"], gym_class["enrolled"], queue["offered"], queue["waiting"])
-    status = rules.decide(seats, body.on_full)
-    if status is None:
-        raise Problem(409, "class-full", "No free seats", "Repeat with on_full=waitlist to join the waiting list")
-    if status is rules.Status.ENROLLED:
-        await conn.execute("UPDATE gym_class SET enrolled = enrolled + 1 WHERE id = %s", (body.class_id,))
-
-    enrollment_id = str(uuid.uuid4())
-    await conn.execute(
-        """INSERT INTO enrollment (id, user_id, class_id, status, payment, price_kopecks, currency, queue_pos)
-           VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-        (
-            enrollment_id,
-            user_id,
-            body.class_id,
-            status,
-            body.payment,
-            rules.price_kopecks(body.payment, gym_class["price_kopecks"]),
-            gym_class["currency"],
-            queue["next_pos"] if status is rules.Status.WAITING else None,
-        ),
-    )
-    return enrollment_id
-
-
-@router.post("", status_code=201)
-async def create_enrollment(body: schemas.EnrollmentCreate, user_id: UserId, response: Response) -> schemas.Enrollment:
+@router.post("", status_code=201, response_model=schemas.Enrollment)
+async def create_enrollment(
+    request: Request,
+    body: schemas.EnrollmentCreate,
+    user_id: ChangingUser,
+    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
+) -> Response:
+    key = idempotency.check_key(idempotency_key)
     async with db.connection() as conn:
-        async with conn.transaction():
-            enrollment_id = await enroll(conn, user_id, body)
+
+        async def work() -> idempotency.Answer:
+            enrollment_id = await seats.take(conn, user_id, body)
             created = await _one(conn, enrollment_id, user_id)
-    # the transaction is committed here; only now is the 201 built
-    assert created is not None
-    response.headers["Location"] = f"/v1/enrollments/{created.id}"
-    return created
+            return idempotency.Answer(
+                201,
+                created.model_dump(mode="json"),
+                {"Location": f"/v1/enrollments/{created.id}", "ETag": conditional.etag(created.version)},
+            )
+
+        outcome = await idempotency.execute(
+            conn,
+            user_id=user_id,
+            operation="POST /v1/enrollments",
+            key=key,
+            body_fingerprint=idempotency.fingerprint(body),
+            instance=request.url.path,
+            work=work,
+        )
+    # the transaction is committed here; only now is the answer built
+    answer = outcome.answer
+    if answer.status == 201 and not outcome.replayed:
+        fault("after_commit_before_response")
+    headers = answer.headers | ({"Idempotency-Replayed": "true"} if outcome.replayed else {})
+    media_type = "application/json" if answer.status < 400 else MEDIA_TYPE
+    return JSONResponse(answer.body, status_code=answer.status, headers=headers, media_type=media_type)
 
 
 @router.get("")
@@ -172,11 +135,62 @@ async def list_enrollments(
 
 
 @router.get("/{enrollment_id}")
-async def get_enrollment(enrollment_id: str, user_id: UserId) -> schemas.Enrollment:
-    found = None
-    if "\x00" not in enrollment_id:
-        async with db.connection() as conn:
-            found = await _one(conn, enrollment_id, user_id)
-    if found is None:
-        raise Problem(404, "enrollment-not-found", "Enrollment not found")
+async def get_enrollment(enrollment_id: str, user_id: UserId, response: Response) -> schemas.Enrollment:
+    async with db.connection() as conn:
+        found = await _one(conn, enrollment_id, user_id)
+    response.headers["ETag"] = conditional.etag(found.version)
     return found
+
+
+@router.patch("/{enrollment_id}")
+async def update_enrollment(
+    enrollment_id: str,
+    body: schemas.EnrollmentUpdate,
+    user_id: ChangingUser,
+    response: Response,
+    if_match: IfMatch = None,
+) -> schemas.Enrollment:
+    async with db.connection() as conn:
+        async with conn.transaction():
+            await _one(conn, enrollment_id, user_id)
+            versions = conditional.required_versions(if_match)
+            written = await (
+                await conn.execute(
+                    # the version is compared by the statement that writes: nothing fits in between
+                    """UPDATE enrollment SET note = %(note)s, version = version + 1
+                        WHERE id = %(id)s AND user_id = %(user)s
+                          AND (%(versions)s::int[] IS NULL OR version = ANY (%(versions)s))
+                       RETURNING id""",
+                    {"note": body.note, "id": enrollment_id, "user": user_id, "versions": versions},
+                )
+            ).fetchone()
+            if written is None:
+                raise seats.stale()
+            updated = await _one(conn, enrollment_id, user_id)
+    response.headers["ETag"] = conditional.etag(updated.version)
+    return updated
+
+
+@router.post("/{enrollment_id}/cancel")
+async def cancel_enrollment(enrollment_id: str, user_id: ChangingUser, response: Response) -> schemas.Enrollment:
+    async with db.connection() as conn:
+        async with conn.transaction():
+            found = await _one(conn, enrollment_id, user_id)
+            await seats.cancel(conn, enrollment_id, found.class_id)
+            cancelled = await _one(conn, enrollment_id, user_id)
+    response.headers["ETag"] = conditional.etag(cancelled.version)
+    return cancelled
+
+
+@router.post("/{enrollment_id}/accept")
+async def accept_offer(
+    enrollment_id: str, user_id: ChangingUser, response: Response, if_match: IfMatch = None
+) -> schemas.Enrollment:
+    async with db.connection() as conn:
+        async with conn.transaction():
+            found = await _one(conn, enrollment_id, user_id)
+            versions = conditional.required_versions(if_match)
+            await seats.accept(conn, enrollment_id, found.class_id, versions)
+            accepted = await _one(conn, enrollment_id, user_id)
+    response.headers["ETag"] = conditional.etag(accepted.version)
+    return accepted
