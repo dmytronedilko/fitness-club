@@ -1,0 +1,29 @@
+{
+  "name": "fitclub-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -p 8081",
+    "build": "next build",
+    "start": "next start -p 8081",
+    "lint": "eslint .",
+    "typecheck": "next typegen && tsc --noEmit",
+    "gen:api": "openapi-typescript ../contracts/web.openapi.yaml -o src/lib/api/web.d.ts && openapi-typescript ../contracts/dpc.openapi.yaml -o src/lib/api/dpc.d.ts"
+  },
+  "packageManager": "pnpm@12.16.1",
+  "dependencies": {
+    "next": "^16.5.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.5.2",
+    "openapi-typescript": "^7.13.0",
+    "typescript": "~5.9.3"
+  }
+}

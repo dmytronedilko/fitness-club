@@ -1,0 +1,6 @@
+extends: [recommended]
+rules:
+  # /health and /metrics have no client errors to describe
+  operation-4xx-response: off
+  # the servers of the course contracts are the local stand
+  no-server-example.com: off

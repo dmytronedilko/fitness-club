@@ -1,0 +1,526 @@
+# FitClub: one Compose file for the whole product. Processes are grouped by profiles:
+#   core   - Web API behind nginx, DPC API, outbox publisher, worker, membership simulator
+#   rt     - WebSocket gateways and the notification router
+#   ray    - Ray head and two Ray workers
+#   spark  - Spark master, two workers, job runner, history server
+#   stream - Spark Structured Streaming job (brings Spark master and workers)
+#   coord  - etcd and the two seat allocators
+#   obs    - OpenTelemetry collector, Jaeger, Prometheus, Grafana
+#   extras - Redis, Keycloak, flagd, canary instance, extra Ray worker, Kafka UI
+# Postgres, Kafka, migrate and kafka-init belong to every profile that needs them.
+#
+#   cp .env.example .env
+#   docker compose --profile core up -d --build
+name: fitclub
+
+x-app: &app
+  build: ./backend
+  image: fitclub:${APP_TAG:-dev}
+  environment: &app-env
+    DATABASE_URL: postgresql://app:app@postgres:5432/app
+    KAFKA_BOOTSTRAP: broker:9092
+    EVENTS_TOPIC: entries
+    EXTERNAL_URL: http://external-sim:8000
+    REDIS_URL: redis://redis:6379/0
+    FLAGS_URL: http://flags:8016
+    OIDC_ISSUER: http://localhost:8180/realms/project
+    OIDC_INTERNAL_URL: http://keycloak:8180/realms/project
+    CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:8081}
+    API_TOKEN: ${API_TOKEN:-dev-token}
+    RUNNER_URL: http://spark-runner:8000
+    ETCD_URL: http://etcd:2379
+    OTEL_ENABLED: ${OTEL_ENABLED:-off}
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+    INVARIANT_MODE: ${INVARIANT_MODE:-protected}
+    POOL_SIZE: ${POOL_SIZE:-10}
+    RATE_LIMIT_PER_MIN: ${RATE_LIMIT_PER_MIN:-120}
+    JWT_REVOCATION: ${JWT_REVOCATION:-on}
+    QUEUE_CAPACITY: ${QUEUE_CAPACITY:-50}
+    WORKERS: ${WORKERS:-4}
+    RESOURCE_MODE: ${RESOURCE_MODE:-locked}
+    EXECUTION: ${EXECUTION:-local}
+    IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-8}
+    RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
+    LEASE_TTL_S: ${LEASE_TTL_S:-5}
+    FENCING: ${FENCING:-on}
+    FAULTS: "on"
+  volumes:
+    - faults:/faults
+    - data:/data
+  restart: unless-stopped
+  stop_grace_period: 30s
+
+x-after-db: &after-db
+  migrate:
+    condition: service_completed_successfully
+
+x-after-kafka: &after-kafka
+  migrate:
+    condition: service_completed_successfully
+  kafka-init:
+    condition: service_completed_successfully
+
+x-http-healthcheck: &http-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+  interval: 3s
+  timeout: 3s
+  retries: 20
+
+x-spark: &spark
+  build: ./analytics
+  image: fitclub-spark:${APP_TAG:-dev}
+  environment:
+    SPARK_CONF_DIR: /opt/spark-conf
+    DATABASE_URL: postgresql://app:app@postgres:5432/app
+    KAFKA_BOOTSTRAP: broker:9092
+    EVENTS_TOPIC: entries
+    SPARK_AQE: ${SPARK_AQE:-on}
+    BROADCAST_THRESHOLD: ${BROADCAST_THRESHOLD:-10m}
+    WATERMARK_MINUTES: ${WATERMARK_MINUTES:-10}
+  volumes:
+    - data:/data
+    - ./analytics/jobs:/jobs:ro
+    - ./deploy/spark/spark-defaults.conf:/opt/spark-conf/spark-defaults.conf:ro
+  restart: unless-stopped
+
+x-spark-worker: &spark-worker
+  <<: *spark
+  profiles: [spark, stream]
+  command:
+    - spark-class
+    - org.apache.spark.deploy.worker.Worker
+    - spark://spark-master:7077
+    - --cores
+    - "2"
+    - --memory
+    - 2g
+  depends_on:
+    - spark-master
+
+services:
+  # ------------------------------------------------------------- shared state
+  postgres:
+    profiles: [core, rt, stream, coord, extras]
+    image: postgres:17.11
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: app
+      POSTGRES_DB: app
+    command: ["postgres", "-c", "max_connections=${PG_MAX_CONNECTIONS:-100}"]
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app"]
+      interval: 2s
+      retries: 30
+
+  migrate:
+    profiles: [core, rt, stream, coord, extras]
+    image: postgres:17.11
+    command: ["sh", "-c", "sh /migrate/migrate.sh $${MIGRATE_TO:+--to $$MIGRATE_TO}"]
+    environment:
+      DATABASE_URL: postgresql://app:app@postgres:5432/app
+      MIGRATIONS_DIR: /migrations
+      MIGRATE_TO: ${MIGRATE_TO:-}
+    volumes:
+      - ./deploy/migrate:/migrate:ro
+      - ./migrations:/migrations:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  kafka:
+    profiles: [core, rt, stream]
+    image: apache/kafka:4.3.1
+    networks:
+      default:
+        aliases: [broker]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093,EXTERNAL://:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://broker:9092,EXTERNAL://localhost:${KAFKA_HOST_PORT:-9094}
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    ports:
+      - "${KAFKA_HOST_PORT:-9094}:9094"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 3s
+      retries: 40
+    restart: unless-stopped
+
+  kafka-init:
+    profiles: [core, rt, stream]
+    image: apache/kafka:4.3.1
+    command: ["sh", "/scripts/topics.sh"]
+    environment:
+      BOOTSTRAP: broker:9092
+      TOPICS: "domain-events:3 domain-events.dlq:1 notifications:3 seat-events:3 entries:${ENTRIES_PARTITIONS:-3}"
+    volumes:
+      - ./deploy/kafka:/scripts:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+
+  # --------------------------------------------------------------------- core
+  nginx:
+    profiles: [core]
+    image: nginx:1.31.7
+    command: ["sh", "/etc/nginx/start.sh"]
+    environment:
+      CANARY_WEIGHT: "${CANARY_WEIGHT:-0}"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./deploy/nginx/start.sh:/etc/nginx/start.sh:ro
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    depends_on:
+      app-a:
+        condition: service_healthy
+      app-b:
+        condition: service_healthy
+    restart: unless-stopped
+
+  app-a:
+    <<: *app
+    profiles: [core]
+    environment:
+      <<: *app-env
+      ROLE: api
+      INSTANCE: app-a
+    ports:
+      - "${APP_A_PORT:-8001}:8000"
+    healthcheck: *http-healthcheck
+    depends_on: *after-db
+
+  app-b:
+    <<: *app
+    profiles: [core]
+    environment:
+      <<: *app-env
+      ROLE: api
+      INSTANCE: app-b
+    ports:
+      - "${APP_B_PORT:-8002}:8000"
+    healthcheck: *http-healthcheck
+    depends_on: *after-db
+
+  compute:
+    <<: *app
+    profiles: [core]
+    environment:
+      <<: *app-env
+      ROLE: compute
+      INSTANCE: compute
+      # only the client: in a Ray node this variable would break `ray status` and `ray start`
+      RAY_ADDRESS: ray://ray-head:10001
+    ports:
+      - "${COMPUTE_PORT:-8000}:8000"
+    cap_add:
+      - SYS_PTRACE
+    stop_grace_period: 120s
+    healthcheck: *http-healthcheck
+    depends_on: *after-db
+
+  publisher:
+    <<: *app
+    profiles: [core]
+    environment:
+      <<: *app-env
+      ROLE: publisher
+      INSTANCE: publisher
+    depends_on: *after-kafka
+
+  worker:
+    <<: *app
+    profiles: [core]
+    environment:
+      <<: *app-env
+      ROLE: worker
+      INSTANCE: worker
+      GROUP_ID: worker
+    depends_on: *after-kafka
+
+  external-sim:
+    profiles: [core]
+    build: ./sim/membership
+    image: fitclub-membership-sim:${APP_TAG:-dev}
+    environment:
+      SIM_NAME: membership
+      SIM_ROUTE: /visits
+      SIM_DELAY_MS: ${SIM_DELAY_MS:-1000-4000}
+      SIM_REJECT_SHARE: ${SIM_REJECT_SHARE:-0.1}
+      SIM_ERROR_SHARE: ${SIM_ERROR_SHARE:-0}
+      SIM_REJECT_REASONS: ${SIM_REJECT_REASONS:-абонемент вичерпано}
+      SIM_SEED: ${SIM_SEED:-}
+      SIM_STATE_FILE: /data/state.jsonl
+    volumes:
+      - simdata:/data
+    ports:
+      - "${SIM_PORT:-8090}:8000"
+    restart: unless-stopped
+
+  # ----------------------------------------------------------------------- rt
+  gateway-a:
+    <<: *app
+    profiles: [rt]
+    environment:
+      <<: *app-env
+      ROLE: gateway
+      INSTANCE: gateway-a
+      GROUP_ID: gateway-a
+    ports:
+      - "${GATEWAY_A_PORT:-8091}:8000"
+    healthcheck: *http-healthcheck
+    depends_on: *after-kafka
+
+  gateway-b:
+    <<: *app
+    profiles: [rt]
+    environment:
+      <<: *app-env
+      ROLE: gateway
+      INSTANCE: gateway-b
+      GROUP_ID: gateway-b
+    ports:
+      - "${GATEWAY_B_PORT:-8092}:8000"
+    healthcheck: *http-healthcheck
+    depends_on: *after-kafka
+
+  router:
+    <<: *app
+    profiles: [rt]
+    environment:
+      <<: *app-env
+      ROLE: router
+      INSTANCE: router
+      GROUP_ID: router
+    depends_on: *after-kafka
+
+  # ---------------------------------------------------------------------- ray
+  ray-head:
+    <<: *app
+    profiles: [ray, extras]
+    environment:
+      <<: *app-env
+      ROLE: ray
+      INSTANCE: ray-head
+      RAY_ARGS: "--head --port=6379 --ray-client-server-port=10001 --dashboard-host=0.0.0.0 --num-cpus=1 --metrics-export-port=8080 --block"
+    ports:
+      - "${RAY_DASHBOARD_PORT:-8265}:8265"
+    shm_size: 1g
+
+  ray-worker:
+    <<: *app
+    profiles: [ray]
+    environment:
+      <<: *app-env
+      ROLE: ray
+      INSTANCE: ray-worker
+      RAY_ARGS: "--address=ray-head:6379 --num-cpus=2 --block"
+    shm_size: 1g
+    deploy:
+      replicas: 2
+    depends_on:
+      - ray-head
+
+  ray-worker-extra:
+    <<: *app
+    profiles: [extras]
+    environment:
+      <<: *app-env
+      ROLE: ray
+      INSTANCE: ray-worker-extra
+      RAY_ARGS: '--address=ray-head:6379 --num-cpus=2 --resources=''{"extra":1}'' --block'
+    shm_size: 1g
+    depends_on:
+      - ray-head
+
+  # ------------------------------------------------------------ spark, stream
+  spark-master:
+    <<: *spark
+    profiles: [spark, stream]
+    command: ["spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    ports:
+      - "${SPARK_MASTER_UI_PORT:-8280}:8080"
+
+  spark-worker-1: *spark-worker
+  spark-worker-2: *spark-worker
+
+  spark-runner:
+    <<: *spark
+    profiles: [spark]
+    command: ["python", "/runner/runner.py"]
+    ports:
+      - "${SPARK_JOB_UI_PORT:-4040}:4040"
+    depends_on:
+      - spark-master
+
+  spark-history:
+    <<: *spark
+    profiles: [spark]
+    command: ["sh", "-c", "mkdir -p /data/spark-events && exec spark-class org.apache.spark.deploy.history.HistoryServer"]
+    ports:
+      - "${SPARK_HISTORY_PORT:-18080}:18080"
+
+  stream:
+    <<: *spark
+    profiles: [stream]
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /data/spark-events && exec spark-submit --master spark://spark-master:7077
+        --conf spark.ui.port=4041 --conf spark.cores.max=2 --conf spark.executor.memory=1g /jobs/stream.py
+    ports:
+      - "${SPARK_STREAM_UI_PORT:-4041}:4041"
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      migrate:
+        condition: service_completed_successfully
+      spark-master:
+        condition: service_started
+
+  # -------------------------------------------------------------------- coord
+  etcd:
+    profiles: [coord]
+    image: quay.io/coreos/etcd:v3.7.2
+    command:
+      - etcd
+      - --name=etcd
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --data-dir=/etcd-data
+    ports:
+      - "${ETCD_PORT:-2379}:2379"
+
+  coordinator-a:
+    <<: *app
+    profiles: [coord]
+    environment:
+      <<: *app-env
+      ROLE: coordinator
+      INSTANCE: coordinator-a
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      etcd:
+        condition: service_started
+
+  coordinator-b:
+    <<: *app
+    profiles: [coord]
+    environment:
+      <<: *app-env
+      ROLE: coordinator
+      INSTANCE: coordinator-b
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      etcd:
+        condition: service_started
+
+  # ---------------------------------------------------------------------- obs
+  otel-collector:
+    profiles: [obs]
+    image: otel/opentelemetry-collector:0.163.1
+    volumes:
+      - ./deploy/otel/collector.yaml:/etc/otelcol/config.yaml:ro
+
+  jaeger:
+    profiles: [obs]
+    image: jaegertracing/jaeger:2.22.0
+    ports:
+      - "${JAEGER_PORT:-16686}:16686"
+
+  prometheus:
+    profiles: [obs]
+    image: prom/prometheus:v3.15.0
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+
+  grafana:
+    profiles: [obs]
+    image: grafana/grafana:13.2.4
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+
+  # ------------------------------------------------------------------- extras
+  redis:
+    profiles: [extras]
+    image: redis:8.10.2
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+
+  keycloak:
+    profiles: [extras]
+    image: quay.io/keycloak/keycloak:26.8.1
+    command:
+      - start-dev
+      - --import-realm
+      - --http-port=8180
+      - --hostname=http://localhost:8180
+      - --hostname-backchannel-dynamic=true
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    volumes:
+      - ./deploy/keycloak:/opt/keycloak/data/import:ro
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8180"
+
+  flags:
+    profiles: [extras]
+    image: ghcr.io/open-feature/flagd:v0.18.0
+    command: ["start", "--uri", "file:/etc/flagd/flags.json"]
+    volumes:
+      - ./deploy/flags:/etc/flagd:ro
+    ports:
+      - "${FLAGS_PORT:-8099}:8016"
+    restart: unless-stopped
+
+  app-canary:
+    <<: *app
+    profiles: [extras]
+    image: fitclub:${CANARY_TAG:-dev}
+    environment:
+      <<: *app-env
+      ROLE: api
+      INSTANCE: app-canary
+    healthcheck: *http-healthcheck
+    depends_on: *after-db
+
+  kafka-ui:
+    profiles: [extras]
+    image: kafbat/kafka-ui:v1.5.0
+    environment:
+      KAFKA_CLUSTERS_0_NAME: fitclub
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: broker:9092
+    ports:
+      - "${KAFKA_UI_PORT:-8085}:8080"
+
+volumes:
+  pgdata:
+  faults:
+  data:
+  simdata:

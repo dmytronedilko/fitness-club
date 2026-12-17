@@ -1,0 +1,40 @@
+# Settings for the teacher's check of the joint project (course template joint/checks-template.yaml).
+# `items` lists completed items beyond the core; an item is added only after it was verified.
+web:
+  openapi: contracts/web.openapi.yaml
+  base: http://localhost:8080
+  items: [О1.6]
+  instances:
+    app-a: "http://localhost:8001"
+    app-b: "http://localhost:8002"
+  gateways:
+    - "ws://localhost:8091"
+    - "ws://localhost:8092"
+  services:
+    nginx: nginx
+    app-a: app-a
+    app-b: app-b
+    postgres: postgres
+    publisher: publisher
+    worker: worker
+    gateway-a: gateway-a
+    gateway-b: gateway-b
+  log_fields:
+    time: time
+    instance: instance
+    route: route
+    status: status
+    duration: duration_ms
+dpc:
+  openapi: contracts/dpc.openapi.yaml
+  base: http://localhost:8000
+  items: []
+  services:
+    api: compute
+    spark-worker-1: spark-worker-1
+    stream: stream
+    coordinator-a: coordinator-a
+    coordinator-b: coordinator-b
+
+# Steps of the end-to-end scenario (PLAN.md, section 1) are added together with the features.
+scenario: []

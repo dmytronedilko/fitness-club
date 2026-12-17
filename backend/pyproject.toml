@@ -1,0 +1,40 @@
+[project]
+name = "fitclub"
+version = "0.1.0"
+description = "FitClub: one Python package for every backend process, the role is chosen by ROLE"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.149.0",
+    "uvicorn[standard]>=0.54.0",
+    "psycopg[binary,pool]>=3.3.6",
+    "aiokafka>=0.14.0",
+    "redis>=8.1.0",
+    "httpx>=0.28.1",
+    "opentelemetry-sdk>=1.45.1",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.1",
+    "opentelemetry-instrumentation-fastapi>=0.66b1",
+    "opentelemetry-instrumentation-psycopg>=0.66b1",
+]
+
+[dependency-groups]
+dev = ["ruff>=0.17.1", "pytest>=9", "pyyaml>=6"]
+# Installed in the Docker image; not needed for lint and unit tests on the host.
+ray = [
+    "ray[default]==2.59.0",
+    "py-spy>=0.4.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["stack: needs the running Compose stack (profile core)"]

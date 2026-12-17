@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: FitClub — DPC API
+  version: 0.1.0
+  description: |
+    API обчислювальної частини (процес `compute`). Маршрути `/v1` потребують
+    `Authorization: Bearer <API_TOKEN>`. Помилки — Problem Details (RFC 9457, `application/problem+json`).
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8000
+security:
+  - apiToken: []
+
+tags:
+  - name: service
+    description: Службові маршрути, однакові для всіх тем курсу
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      operationId: getHealth
+      summary: Перевірка працездатності процесу. Швидка відповідь навіть під навантаженням
+      security: []
+      responses:
+        "200":
+          description: Процес відповідає
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                  instance:
+                    type: string
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /metrics:
+    get:
+      tags: [service]
+      operationId: getMetrics
+      summary: Перцентилі затримки, запити в обробці, довжина черги, кількість відмов
+      security: []
+      responses:
+        "200":
+          description: Метрики
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  latency_ms:
+                    type: object
+                    properties:
+                      p50:
+                        type: [number, "null"]
+                      p95:
+                        type: [number, "null"]
+                      p99:
+                        type: [number, "null"]
+                  in_flight:
+                    type: integer
+                  queue_length:
+                    type: integer
+                  responses:
+                    type: object
+                    additionalProperties:
+                      type: integer
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /metrics/prom:
+    get:
+      tags: [service]
+      operationId: getMetricsPrometheus
+      summary: Ті самі метрики у форматі Prometheus (для Grafana)
+      security: []
+      responses:
+        "200":
+          description: Метрики
+          content:
+            text/plain:
+              schema:
+                type: string
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer
+  schemas:
+    Problem:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+  responses:
+    InternalError:
+      description: Непередбачена помилка
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"

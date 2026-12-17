@@ -1,0 +1,13 @@
+{
+  "name": "fitclub-contract-lint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "redocly lint --config redocly.yaml ../../contracts/web.openapi.yaml ../../contracts/dpc.openapi.yaml && node validate-asyncapi.mjs ../../contracts/asyncapi.yaml"
+  },
+  "devDependencies": {
+    "@asyncapi/parser": "3.6.0",
+    "@redocly/cli": "2.40.0"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

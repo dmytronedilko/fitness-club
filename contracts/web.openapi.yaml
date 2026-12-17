@@ -1,0 +1,101 @@
+openapi: 3.1.0
+info:
+  title: FitClub — Web API
+  version: 0.1.0
+  description: |
+    API відвідувача й тренера, доступний через nginx (`app-a`, `app-b`).
+    Помилки — Problem Details (RFC 9457, `application/problem+json`).
+    Ідентифікатори — рядки. Гроші — цілі копійки. Час — RFC 3339 із зоною.
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: http://localhost:8080
+security: []
+
+tags:
+  - name: service
+    description: Службові маршрути, однакові для всіх тем курсу
+
+paths:
+  /health:
+    get:
+      tags: [service]
+      operationId: getHealth
+      summary: Перевірка живучості процесу, без звернення до бази
+      security: []
+      responses:
+        "200":
+          description: Процес відповідає
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /ready:
+    get:
+      tags: [service]
+      operationId: getReady
+      summary: Готовність приймати запити (база доступна, процес не завершується)
+      security: []
+      responses:
+        "200":
+          description: Готовий
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          $ref: "#/components/responses/Unavailable"
+  /metrics:
+    get:
+      tags: [service]
+      operationId: getMetrics
+      summary: Метрики екземпляра у текстовому форматі Prometheus
+      security: []
+      responses:
+        "200":
+          description: Метрики
+          content:
+            text/plain:
+              schema:
+                type: string
+        "502":
+          $ref: "#/components/responses/BadGateway"
+
+components:
+  headers:
+    RetryAfter:
+      description: Через скільки секунд повторити
+      schema:
+        type: integer
+        minimum: 0
+    RequestId:
+      description: Ідентифікатор запиту для журналу
+      schema:
+        type: string
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+        instance:
+          type: string
+  responses:
+    BadGateway:
+      description: Жоден екземпляр API не відповів (відповідь формує nginx)
+    Unavailable:
+      description: База недоступна або процес завершується
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Health"

@@ -1,0 +1,33 @@
+asyncapi: 3.0.0
+info:
+  title: FitClub — теми Kafka
+  version: 0.1.0
+  description: |
+    Теми спільного брокера. Повідомлення кожної теми описуються разом з етапом, який починає
+    їх публікувати (PLAN.md, етапи 7–10).
+  license:
+    name: MIT
+defaultContentType: application/json
+
+servers:
+  compose:
+    host: broker:9092
+    protocol: kafka
+    description: Kafka зі стенда Docker Compose
+
+channels:
+  domainEvents:
+    address: domain-events
+    description: Доменні події Web-частини (запис, пропозиція місця, списання заняття, скасування тренування)
+  domainEventsDlq:
+    address: domain-events.dlq
+    description: Карантин подій, які worker не зміг обробити
+  notifications:
+    address: notifications
+    description: Сповіщення користувачам для шлюзів WebSocket
+  seatEvents:
+    address: seat-events
+    description: Інтеграція частин — seat.released (Web → DPC) і seat.assigned (DPC → Web)
+  entries:
+    address: entries
+    description: Входи та виходи через турнікет для потокової задачі

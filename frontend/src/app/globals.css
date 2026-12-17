@@ -1,0 +1,39 @@
+:root {
+  --text: #1a1a1a;
+  --muted: #5c6470;
+  --line: #e3e6ea;
+  --bg: #ffffff;
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+nav {
+  display: flex;
+  gap: 20px;
+  align-items: baseline;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--line);
+}
+
+nav a {
+  color: inherit;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+main {
+  max-width: 960px;
+  padding: 24px;
+}
+
+.muted {
+  color: var(--muted);
+}

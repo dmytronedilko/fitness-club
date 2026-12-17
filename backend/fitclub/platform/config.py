@@ -1,0 +1,60 @@
+"""Settings from environment variables (compose.yaml, .env). One image runs every process."""
+
+import os
+
+
+def _int(name: str, default: int) -> int:
+    return int(os.environ.get(name, default))
+
+
+def _float(name: str, default: float) -> float:
+    return float(os.environ.get(name, default))
+
+
+ROLE = os.environ.get("ROLE", "api")
+INSTANCE = os.environ.get("INSTANCE", ROLE)
+PORT = _int("PORT", 8000)
+
+DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://app:app@localhost:5432/app")
+POOL_MIN = _int("POOL_MIN", 1)
+POOL_SIZE = _int("POOL_SIZE", 10)
+POOL_TIMEOUT_S = _float("POOL_TIMEOUT_S", 2.0)
+STATEMENT_TIMEOUT_MS = _int("STATEMENT_TIMEOUT_MS", 2000)
+
+KAFKA_BOOTSTRAP = os.environ.get("KAFKA_BOOTSTRAP", "localhost:9094")
+GROUP_ID = os.environ.get("GROUP_ID", INSTANCE)
+EVENTS_TOPIC = os.environ.get("EVENTS_TOPIC", "entries")
+
+REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
+EXTERNAL_URL = os.environ.get("EXTERNAL_URL", "http://localhost:8090")
+FLAGS_URL = os.environ.get("FLAGS_URL", "http://localhost:8099")
+OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "http://localhost:8180/realms/project")
+OIDC_INTERNAL_URL = os.environ.get("OIDC_INTERNAL_URL", OIDC_ISSUER)
+CLIENT_ORIGIN = os.environ.get("CLIENT_ORIGIN", "http://localhost:8081")
+
+# DPC API (role compute): Bearer token of the /v1 routes.
+API_TOKEN = os.environ.get("API_TOKEN", "dev-token")
+RAY_ADDRESS = os.environ.get("RAY_ADDRESS", "ray://localhost:10001")
+RUNNER_URL = os.environ.get("RUNNER_URL", "http://localhost:8000")
+ETCD_URL = os.environ.get("ETCD_URL", "http://localhost:2379")
+LEASE_TTL_S = _int("LEASE_TTL_S", 5)
+
+OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "off") == "on"
+OTEL_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+
+# Experiment modes.
+INVARIANT_MODE = os.environ.get("INVARIANT_MODE", "protected")
+RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 120)
+JWT_REVOCATION = os.environ.get("JWT_REVOCATION", "on") == "on"
+QUEUE_CAPACITY = _int("QUEUE_CAPACITY", 50)
+WORKERS = _int("WORKERS", 4)
+RESOURCE_MODE = os.environ.get("RESOURCE_MODE", "locked")  # locked | unprotected
+EXECUTION = os.environ.get("EXECUTION", "local")  # local | ray
+IN_FLIGHT_LIMIT = _int("IN_FLIGHT_LIMIT", 8)
+RECEIVER_DELAY_MS = _int("RECEIVER_DELAY_MS", 0)
+FENCING = os.environ.get("FENCING", "on") == "on"
+
+PROBLEM_BASE = os.environ.get("PROBLEM_BASE", "https://fitclub.example/problems/")
+
+FAULTS = os.environ.get("FAULTS", "off") == "on"
+FAULT_DIR = os.environ.get("FAULT_DIR", "/faults")
