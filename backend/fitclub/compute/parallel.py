@@ -80,6 +80,7 @@ class WorkerStats:
     worker: int
     chunks: int = 0
     busy_s: float = 0.0
+    node: str | None = None  # the host of a part that ran in Ray
 
 
 @dataclass

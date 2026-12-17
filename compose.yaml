@@ -59,6 +59,10 @@ x-app: &app
     RACE_WINDOW_MS: ${RACE_WINDOW_MS:-20}
     IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-8}
     RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
+    RECEIVER_URL: http://compute:8000
+    RAY_MODE: ${RAY_MODE:-tasks}
+    RAY_ACTORS: ${RAY_ACTORS:-0}
+    RAY_MAX_RETRIES: ${RAY_MAX_RETRIES:-3}
     LEASE_TTL_S: ${LEASE_TTL_S:-5}
     FENCING: ${FENCING:-on}
     FAULTS: "on"
@@ -341,7 +345,7 @@ services:
       <<: *app-env
       ROLE: ray
       INSTANCE: ray-head
-      RAY_ARGS: "--head --port=6379 --ray-client-server-port=10001 --dashboard-host=0.0.0.0 --num-cpus=1 --metrics-export-port=8080 --block"
+      RAY_ARGS: "--head --port=6379 --ray-client-server-port=10001 --dashboard-host=0.0.0.0 --num-cpus=1 --object-store-memory=134217728 --metrics-export-port=8080 --block"
     ports:
       - "${RAY_DASHBOARD_PORT:-8265}:8265"
     shm_size: 1g
@@ -353,7 +357,7 @@ services:
       <<: *app-env
       ROLE: ray
       INSTANCE: ray-worker
-      RAY_ARGS: "--address=ray-head:6379 --num-cpus=2 --block"
+      RAY_ARGS: "--address=ray-head:6379 --num-cpus=2 --object-store-memory=134217728 --block"
     shm_size: 1g
     deploy:
       replicas: 2
@@ -367,7 +371,7 @@ services:
       <<: *app-env
       ROLE: ray
       INSTANCE: ray-worker-extra
-      RAY_ARGS: '--address=ray-head:6379 --num-cpus=2 --resources=''{"extra":1}'' --block'
+      RAY_ARGS: '--address=ray-head:6379 --num-cpus=2 --object-store-memory=134217728 --resources=''{"extra":1}'' --block'
     shm_size: 1g
     depends_on:
       - ray-head

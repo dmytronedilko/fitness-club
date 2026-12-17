@@ -90,6 +90,8 @@ class Stand:
         try:
             self.wait_settled()
         finally:
+            self.db.execute("DELETE FROM entry_idempotency WHERE entry_id LIKE %s", (like,))
+            self.db.execute("DELETE FROM entry_effect WHERE entry_id LIKE %s", (like,))
             self.db.execute("DELETE FROM visit_ledger WHERE club_id LIKE %s", (like,))
             self.db.execute("DELETE FROM entry_request WHERE club_id LIKE %s", (like,))
             self.db.execute("DELETE FROM club_load WHERE club_id LIKE %s", (like,))

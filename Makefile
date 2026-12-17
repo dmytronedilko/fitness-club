@@ -48,8 +48,13 @@ verify-stack:
 	@perl -e '$$p = fork; exec @ARGV unless $$p; $$SIG{ALRM} = sub { kill "KILL", $$p; exit 124 }; alarm 15; waitpid $$p, 0; exit($$? >> 8)' \
 	  docker version -f '{{.Server.Version}}' >/dev/null 2>&1 \
 	  || { echo "verify-stack: Docker daemon does not answer; the stand was NOT checked"; exit 1; }
-	$(COMPOSE) --profile core up -d --build
-	cd backend && uv run --frozen pytest -v -m stack
+	$(COMPOSE) --profile core --profile ray up -d --build
+	cd backend && uv run --frozen pytest -v -m "stack and not ray"
+	@# DPC lab 3: the same stand with the passes processed in Ray, then back to the default execution
+	EXECUTION=ray $(COMPOSE) --profile core --profile ray up -d compute
+	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
+	cd backend && uv run --frozen pytest -v -m "stack and ray"; status=$$?; \
+	  $(COMPOSE) --profile core --profile ray up -d compute; exit $$status
 
 experiments:
 	@test -f experiments/run_all.py || { echo "there are no experiments yet (they start at stage 2)"; exit 1; }

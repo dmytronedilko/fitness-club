@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from ..platform import config, db, middleware, problems, service, telemetry
 from ..platform.jsonlog import log
-from . import entries, forecast
+from . import effects, entries, forecast
 
 
 async def fail_interrupted() -> None:
@@ -33,11 +33,19 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     multiprocessing.set_forkserver_preload(["fitclub.compute.preload"])
     turnstile: entries.Turnstile = app.state.turnstile
     # coroutine workers take their connections from this pool: open them ahead, like the thread pool
-    warm = config.WORKERS if config.WORKER_MODEL == "async" else None
-    await db.open_pool(size=config.POOL_SIZE + config.WORKERS, min_size=warm)
+    warm = config.WORKERS if config.WORKER_MODEL == "async" and config.EXECUTION == "local" else None
+    # with Ray every task in flight delivers its effect through this pool
+    extra = config.IN_FLIGHT_LIMIT if config.EXECUTION == "ray" else config.WORKERS
+    await db.open_pool(size=config.POOL_SIZE + extra, min_size=warm)
     await fail_interrupted()
     await turnstile.engine.start()
-    log("compute.started", workers=config.WORKERS, queue_capacity=config.QUEUE_CAPACITY, model=config.WORKER_MODEL)
+    log(
+        "compute.started",
+        execution=config.EXECUTION,
+        workers=turnstile.engine.workers,
+        queue_capacity=config.QUEUE_CAPACITY,
+        model=turnstile.engine.model,
+    )
     yield
     app.state.forecasts.cancel_all()
     await turnstile.engine.stop()
@@ -51,6 +59,8 @@ def create_app() -> FastAPI:
     app.state.turnstile = entries.Turnstile()
     app.state.turnstile.register_metrics()
     app.state.forecasts = forecast.Forecasts()
+    receiver = effects.Receiver()
+    receiver.register_metrics()
     middleware.install(app)
     app.add_middleware(
         CORSMiddleware,
@@ -62,6 +72,7 @@ def create_app() -> FastAPI:
     problems.install(app)
     app.include_router(service.dpc_router())
     app.include_router(entries.router(app.state.turnstile))
+    app.include_router(effects.router(receiver))
     app.include_router(forecast.router(app.state.forecasts))
     telemetry.install(app)
     return app

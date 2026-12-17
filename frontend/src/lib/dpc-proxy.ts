@@ -2,7 +2,7 @@
 
 const PASSED_BACK = ["content-type", "location", "retry-after", "x-request-id"];
 
-export async function forward(path: string, init: { method?: string; body?: string } = {}): Promise<Response> {
+export async function forward(path: string, init: { method?: string; body?: string; idempotencyKey?: string | null } = {}): Promise<Response> {
   let upstream: Response;
   try {
     upstream = await fetch((process.env.DPC_API_URL ?? "http://localhost:8000") + path, {
@@ -13,6 +13,7 @@ export async function forward(path: string, init: { method?: string; body?: stri
       headers: {
         Authorization: `Bearer ${process.env.DPC_API_TOKEN ?? "dev-token"}`,
         ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(init.idempotencyKey ? { "Idempotency-Key": init.idempotencyKey } : {}),
       },
     });
   } catch {

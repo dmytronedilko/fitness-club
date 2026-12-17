@@ -7,6 +7,7 @@ from typing import Any
 from . import integral
 from .integral import Accumulator, Spec
 from .parallel import CHUNKS_PER_WORKER, Control, Run
+from .ray_parallel import RayRun
 
 MODES = ("local", "lock", "none")
 DISTRIBUTIONS = ("static", "dynamic")
@@ -20,6 +21,7 @@ class Plan:
     workers: int
     mode: str = "local"  # local: every part sums by itself; lock / none: one shared sum with / without a lock
     distribution: str = "static"
+    backend: str = "processes"  # processes: this host; ray: tasks on the nodes of the cluster
 
 
 def chunks_of(plan: Plan) -> list[tuple[int, int, bool]]:
@@ -49,11 +51,13 @@ def kernel(args: tuple[Spec, str], chunk: tuple[int, int, bool], control: Contro
     return accumulator.result()
 
 
-def start(plan: Plan) -> Run:
+def start(plan: Plan) -> Run | RayRun:
+    if plan.backend == "ray":
+        return RayRun(plan.spec, chunks_of(plan))
     return Run(kernel, (plan.spec, plan.mode), chunks_of(plan), plan.workers, plan.distribution == "dynamic")
 
 
-def finish(plan: Plan, run: Run, began: float) -> dict[str, Any] | None:
+def finish(plan: Plan, run: Run | RayRun, began: float) -> dict[str, Any] | None:
     """Wait for the processes and make the answer; None if the run was cancelled."""
     report = run.collect()
     if report.cancelled:
@@ -84,6 +88,7 @@ def finish(plan: Plan, run: Run, began: float) -> dict[str, Any] | None:
         "order": spec.order,
         "mode": plan.mode,
         "distribution": plan.distribution,
+        "backend": plan.backend,
         "phases": {
             "start_s": report.start_s,  # from creating the processes to the first node computed
             "compute_s": report.compute_s,  # from the first node computed to the last
@@ -92,6 +97,7 @@ def finish(plan: Plan, run: Run, began: float) -> dict[str, Any] | None:
         },
         "busy": [
             {"worker": stats.worker, "chunks": stats.chunks, "busy_s": stats.busy_s}
+            | ({"node": stats.node} if stats.node else {})
             for stats in report.workers.values()
         ],
         # what the shared sum lost: zero for `local` and `lock`, positive for `none`

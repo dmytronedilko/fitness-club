@@ -72,8 +72,13 @@ SLOW_MIN_MS = _int("SLOW_MIN_MS", 100)  # the membership check of the C06 card
 SLOW_MAX_MS = _int("SLOW_MAX_MS", 400)
 RACE_WINDOW_MS = _int("RACE_WINDOW_MS", 20)  # pause between check and write, unprotected mode only
 DRAIN_LINGER_S = _float("DRAIN_LINGER_S", 2.0)  # after SIGTERM keep answering 503 at least this long
-IN_FLIGHT_LIMIT = _int("IN_FLIGHT_LIMIT", 8)
-RECEIVER_DELAY_MS = _int("RECEIVER_DELAY_MS", 0)
+IN_FLIGHT_LIMIT = _int("IN_FLIGHT_LIMIT", 8)  # EXECUTION=ray: tasks submitted to Ray and not finished
+RECEIVER_DELAY_MS = _int("RECEIVER_DELAY_MS", 0)  # a slow receiver of effects (D3.4)
+RAY_MODE = os.environ.get("RAY_MODE", "tasks")  # tasks | actors (D3.1)
+RAY_ACTORS = _int("RAY_ACTORS", 0)  # actors of RAY_MODE=actors; 0 means IN_FLIGHT_LIMIT
+RAY_MAX_RETRIES = _int("RAY_MAX_RETRIES", 3)  # retries of a task after the loss of its executor
+RECEIVER_URL = os.environ.get("RECEIVER_URL", "http://localhost:8000")  # where Ray executors deliver effects
+RECEIVER_TIMEOUT_S = _float("RECEIVER_TIMEOUT_S", 10.0)
 FENCING = os.environ.get("FENCING", "on") == "on"
 
 # Parallel computations of the role compute (DPC lab 2).
@@ -82,6 +87,7 @@ FORECAST_PEAK = _float("FORECAST_PEAK", 90.0)  # B of λ(t): the extra at the bu
 COMPUTE_START_METHOD = os.environ.get("COMPUTE_START_METHOD", "forkserver")  # forkserver | spawn | fork
 COMPUTE_MAX_JOBS = _int("COMPUTE_MAX_JOBS", 2)  # computations at the same time; more get 429
 COMPUTE_MAX_N = _int("COMPUTE_MAX_N", 400_000_000)
+COMPUTE_RAY_TIMEOUT_S = _float("COMPUTE_RAY_TIMEOUT_S", 300.0)  # how long to wait for the parts in Ray (D3.2)
 COMPUTE_JOB_HISTORY = _int("COMPUTE_JOB_HISTORY", 200)  # finished computations kept for GET /v1/compute/{id}
 
 PROBLEM_BASE = os.environ.get("PROBLEM_BASE", "https://fitclub.example/problems/")

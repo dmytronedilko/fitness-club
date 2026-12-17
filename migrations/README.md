@@ -14,6 +14,8 @@ docker compose --profile core run --rm migrate sh /migrate/migrate.sh --list
 | 001 | `club`, `app_user`, `gym_class`, `membership` (`class_credits`) | Web |
 | 002 | `club_pass` (`entries_left`) | DPC |
 | 003 | демодані: 2 клуби, 2 відвідувачі, 1 тренер, розклад, обидва лічильники абонемента | сид |
+| 005 | `club_load`, `entry_request`, `visit_ledger` | DPC |
+| 008 | `entry_effect` (таблиця ефектів), `entry_idempotency` | DPC |
 
 Демологіни: `visitor1` / `visitor-pass`, `visitor2` / `visitor-pass`, `trainer1` / `trainer-pass`.
 Початок тренувань у сиді рахується від моменту створення бази (через 30–32 дні).

@@ -29,7 +29,7 @@ web:
 dpc:
   openapi: contracts/dpc.openapi.yaml
   base: http://localhost:8000
-  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6]
+  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, О3.2, Д3.1, Д3.2, Д3.3, Д3.4]
   resource:
     path: /v1/club-load/club-center
     ok_field: invariant_ok
@@ -54,6 +54,9 @@ dpc:
     stream: stream
     coordinator-a: coordinator-a
     coordinator-b: coordinator-b
+    ray-head: ray-head
+    ray-worker: ray-worker
+    ray-worker-extra: ray-worker-extra
 
 # Steps of the end-to-end scenario (PLAN.md, section 1) are added together with the features.
 scenario: []

@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T22:26:30+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      2.3,
+      2.0
+    ],
+    "other_running_containers": 0
+  },
+  "table": [
+    {
+      "receiver_delay_ms": 0,
+      "per_second_median": 15.03,
+      "p95_total_ms_median": 2882.2,
+      "share_429_median": 0.84
+    },
+    {
+      "receiver_delay_ms": 300,
+      "per_second_median": 10.61,
+      "p95_total_ms_median": 4349.4,
+      "share_429_median": 0.84
+    }
+  ],
+  "passed": true
+}

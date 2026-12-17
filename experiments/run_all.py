@@ -38,6 +38,13 @@ EXPERIMENTS = [
     ("dpc-lab2/monte-carlo", "dpc_lab2/monte_carlo.py"),
     ("dpc-lab2/histogram", "dpc_lab2/histogram.py"),
     ("dpc-lab2/cancel", "dpc_lab2/cancel.py"),
+    ("dpc-lab3/effects", "dpc_lab3/effects.py"),
+    ("dpc-lab3/after-effect", "dpc_lab3/after_effect.py"),
+    ("dpc-lab3/in-flight", "dpc_lab3/in_flight.py"),
+    ("dpc-lab3/idempotency", "dpc_lab3/idempotency.py"),
+    ("dpc-lab3/backpressure", "dpc_lab3/backpressure.py"),
+    ("dpc-lab3/actors-vs-tasks", "dpc_lab3/actors_vs_tasks.py"),
+    ("dpc-lab3/ray-integral", "dpc_lab3/ray_integral.py"),
 ]
 
 

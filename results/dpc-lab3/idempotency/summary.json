@@ -1,0 +1,25 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T22:29:30+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.2,
+      2.6,
+      2.1
+    ],
+    "other_running_containers": 0
+  },
+  "A_same_id_in_all_4_answers": true,
+  "B_other_body_all_409": true,
+  "C_simultaneous_one_acceptance": true,
+  "D_without_key_statuses": [
+    202,
+    409
+  ],
+  "entry_request_rows": 71,
+  "expected_rows": 71,
+  "ledger_rows": 71,
+  "visits_debited": 71,
+  "passed": true
+}

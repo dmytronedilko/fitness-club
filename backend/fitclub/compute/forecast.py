@@ -38,6 +38,9 @@ class ComputeRequest(BaseModel):
     order: Order = "pairwise"
     mode: Mode = Field("local", description="local sums, one shared sum with a lock, one shared sum without a lock")
     distribution: Distribution = "static"
+    backend: Literal["processes", "ray"] = Field(
+        "processes", description="processes of this host, or tasks of Ray on the nodes of the cluster"
+    )
     portion: int = Field(4096, ge=1, le=1_000_000, description="Nodes between two looks at the cancel signal")
     skew: int = Field(0, ge=0, le=64, description="Experiment: the cost of a node grows along the interval")
     richardson: bool = Field(False, description="Also compute for 2n and extrapolate")
@@ -86,7 +89,7 @@ def plan_of(request: ComputeRequest) -> integrate.Plan:
         portion=request.portion,
         skew=request.skew,
     )
-    return integrate.Plan(spec, request.workers, request.mode, request.distribution)
+    return integrate.Plan(spec, request.workers, request.mode, request.distribution, request.backend)
 
 
 def execute(job: Job) -> None:
@@ -99,7 +102,7 @@ def execute(job: Job) -> None:
             job.run.cancel()
         first = integrate.finish(plan, job.run, began)
         if first is not None and job.request.richardson and not job.cancel_requested:
-            doubled = integrate.Plan(replace(plan.spec, n=plan.spec.n * 2), plan.workers, plan.mode, plan.distribution)
+            doubled = replace(plan, spec=replace(plan.spec, n=plan.spec.n * 2))
             job.run = integrate.start(doubled)
             second = integrate.finish(doubled, job.run, began)
             if second is not None:
@@ -158,6 +161,8 @@ def checked(request: ComputeRequest) -> None:
         raise Problem(422, "invalid-interval", "a must be less than b")
     if request.n > config.COMPUTE_MAX_N:
         raise Problem(422, "n-too-large", f"n must not exceed {config.COMPUTE_MAX_N}")
+    if request.backend == "ray" and (request.mode != "local" or request.distribution != "static"):
+        raise Problem(422, "unsupported-on-ray", "Parts in Ray share nothing: only mode local and static distribution")
     if request.method == "simpson" and request.n % 2:
         raise Problem(422, "odd-n", "Simpson's rule needs an even n")
 

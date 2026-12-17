@@ -81,10 +81,12 @@ export function createOps(
       onState: (entry: Entry) => void,
       { pollMs = 250, attempts = 120 } = {},
     ): Promise<Entry> => {
+      // One key for the whole pass: a repeated send of the same body (a lost answer) is accepted once
+      const entryId = crypto.randomUUID();
       const accepted = await request<Schemas["EntryAccepted"]>("/entries", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, entry_id: crypto.randomUUID(), event_time: new Date().toISOString() }),
+        headers: { "Content-Type": "application/json", "Idempotency-Key": `pass-${entryId}` },
+        body: JSON.stringify({ ...body, entry_id: entryId, event_time: new Date().toISOString() }),
       });
       for (let i = 0; i < attempts; i++) {
         const entry = await request<Entry>(`/entries/${encodeURIComponent(accepted.id)}`);

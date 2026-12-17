@@ -69,8 +69,35 @@ export interface paths {
          * @description Відповідь 202 надходить до початку перевірки абонемента. Далі запит проходить стани
          *     `queued → processing → done | rejected | failed`; стан читають за адресою з `Location`.
          *     Час події — ISO 8601 у UTC з позначкою `Z`, точність до мілісекунд.
+         *
+         *     Заголовок `Idempotency-Key` (необов'язковий) робить повтор безпечним: той самий ключ і те саме
+         *     тіло повертають ту саму відповідь 202 з тим самим `id` без нового запису й нового місця в черзі;
+         *     той самий ключ з іншим тілом — 409 `idempotency-key-reuse`; одночасні дублікати дають один прийом.
          */
         post: operations["createEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/effects/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Внутрішній приймач ефекту проходу (викликають виконавці Ray)
+         * @description Приймач — єдине місце, де змінюються `club_load`, `club_pass` і `visit_ledger`. В одній транзакції
+         *     він займає ключ `entry_id` у `entry_effect`, змінює ресурс і записує рішення. Повторна доставка того
+         *     самого ефекту повертає збережене рішення (`replayed: true`) і нічого не змінює. Затримка
+         *     `RECEIVER_DELAY_MS` імітує повільного одержувача.
+         */
+        put: operations["putEffect"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -316,6 +343,12 @@ export interface components {
              */
             distribution: "static" | "dynamic";
             /**
+             * @description Процеси цього вузла або задачі Ray на вузлах кластера (лише mode local і static)
+             * @default processes
+             * @enum {string}
+             */
+            backend: "processes" | "ray";
+            /**
              * @description Вузлів між двома поглядами на сигнал скасування
              * @default 4096
              */
@@ -354,6 +387,7 @@ export interface components {
             order?: string;
             mode?: string;
             distribution?: string;
+            backend?: string;
             /** @description start_s — запуск процесів, compute_s — обчислення, collect_s — повернення сум і завершення процесів, merge_s — об'єднання */
             phases?: {
                 [key: string]: number;
@@ -459,6 +493,18 @@ export interface components {
             phases?: {
                 [key: string]: number;
             };
+        };
+        EffectIn: {
+            /** @description Скільки тривала повільна перевірка абонемента, мс */
+            check_ms: number;
+        };
+        EffectOut: {
+            entry_id: string;
+            /** @enum {string} */
+            decision: "applied" | "rejected";
+            reason: string | null;
+            /** @description true — рішення вже було збережене, ресурс не змінювався */
+            replayed: boolean;
         };
     };
     responses: {
@@ -600,7 +646,10 @@ export interface operations {
     createEntry: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Ключ повтору, 8–128 видимих символів ASCII; зберігається між спробами клієнта */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -623,7 +672,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
-            /** @description Запит із таким `entry_id` уже прийнято */
+            /** @description Запит із таким `entry_id` уже прийнято (без ключа) або ключ `Idempotency-Key` уже використано з іншим тілом */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -657,6 +706,52 @@ export interface operations {
             503: {
                 headers: {
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    putEffect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EffectIn"];
+            };
+        };
+        responses: {
+            /** @description Рішення приймача */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectOut"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            /** @description Запит уже закрито іншим шляхом; ефекту не буде */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Тіло не відповідає схемі */
+            422: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

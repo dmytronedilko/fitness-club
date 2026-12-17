@@ -1,0 +1,41 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T22:18:35+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.7,
+      2.1,
+      1.8
+    ],
+    "other_running_containers": 0
+  },
+  "passes": 60,
+  "states": {
+    "done": 60
+  },
+  "statuses": {
+    "202": 60
+  },
+  "after_first_delivery": {
+    "inside": 60,
+    "ledger_rows": 60,
+    "visits_debited": 60,
+    "effects": 60
+  },
+  "after_3x_sequential_redelivery": {
+    "inside": 60,
+    "ledger_rows": 60,
+    "visits_debited": 60,
+    "effects": 60
+  },
+  "after_8x_concurrent_redelivery_of_10_effects": {
+    "inside": 60,
+    "ledger_rows": 60,
+    "visits_debited": 60,
+    "effects": 60
+  },
+  "redeliveries_answered_replayed": 260,
+  "redeliveries_sent": 260,
+  "passed": true
+}

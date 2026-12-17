@@ -36,6 +36,11 @@ DEFAULTS = {
     "SLOW_MIN_MS": "100",
     "SLOW_MAX_MS": "400",
     "RACE_WINDOW_MS": "20",
+    "EXECUTION": "local",  # lab 3 experiments start compute with EXECUTION=ray
+    "IN_FLIGHT_LIMIT": "8",
+    "RECEIVER_DELAY_MS": "0",
+    "RAY_MODE": "tasks",
+    "RAY_ACTORS": "0",
 }
 
 
@@ -52,10 +57,11 @@ def restart(**settings: object) -> dict[str, str]:
     """Recreate `compute` with the defaults plus the given settings and wait until it answers."""
     env = {**DEFAULTS, **{key: str(value) for key, value in settings.items()}}
     sh("docker", "compose", "--profile", "core", "up", "-d", "--no-deps", "--force-recreate", "compute", env=env)
+    expected = int(env["IN_FLIGHT_LIMIT"] if env["EXECUTION"] == "ray" else env["WORKERS"])
     deadline = time.monotonic() + 120
     while True:
         try:
-            if httpx.get(f"{API}/metrics", timeout=2).json()["workers"] == int(env["WORKERS"]):
+            if httpx.get(f"{API}/metrics", timeout=2).json()["workers"] == expected:
                 return env
         except httpx.HTTPError, KeyError, ValueError:
             pass
@@ -123,6 +129,8 @@ class Data:
     def close(self) -> None:
         like = self.tag + "-%"
         for statement in (
+            "DELETE FROM entry_idempotency WHERE entry_id IN (SELECT entry_id FROM entry_request WHERE club_id LIKE %s)",
+            "DELETE FROM entry_effect WHERE entry_id IN (SELECT entry_id FROM entry_request WHERE club_id LIKE %s)",
             "DELETE FROM visit_ledger WHERE club_id LIKE %s",
             "DELETE FROM entry_request WHERE club_id LIKE %s",
             "DELETE FROM club_load WHERE club_id LIKE %s",

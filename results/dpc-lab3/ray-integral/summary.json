@@ -1,0 +1,46 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T22:33:32+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.5,
+      2.7,
+      2.3
+    ],
+    "other_running_containers": 0
+  },
+  "table": [
+    {
+      "workers": 1,
+      "processes_s_median": 1.95,
+      "ray_s_median": 1.946,
+      "same_value": true,
+      "ray_nodes": [
+        "d64ff2899dc0"
+      ]
+    },
+    {
+      "workers": 2,
+      "processes_s_median": 0.981,
+      "ray_s_median": 1.005,
+      "same_value": true,
+      "ray_nodes": [
+        "32662e48c2e5",
+        "d64ff2899dc0"
+      ]
+    },
+    {
+      "workers": 4,
+      "processes_s_median": 0.62,
+      "ray_s_median": 0.606,
+      "same_value": true,
+      "ray_nodes": [
+        "32662e48c2e5",
+        "b22b8fa12ce4",
+        "d64ff2899dc0"
+      ]
+    }
+  ],
+  "passed": true
+}

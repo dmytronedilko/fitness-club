@@ -23,6 +23,8 @@ const MESSAGES: Record<string, string> = {
   "queue-full": "Біля турнікета черга. Спробуйте трохи пізніше.",
   "shutting-down": "Турнікет перезапускається. Спробуйте за кілька секунд.",
   "duplicate-entry": "Цей прохід уже прийнято.",
+  "idempotency-key-reuse": "Цей ключ повтору вже використано для іншого проходу.",
+  "idempotency-key-invalid": "Некоректний ключ повтору.",
   "unknown-club": "У цьому клубі немає турнікета.",
   "club-not-found": "Такого залу немає.",
   "entry-not-found": "Такого проходу немає.",

@@ -39,4 +39,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-markers = ["stack: needs the running Compose stack (profile core)"]
+markers = [
+  "stack: needs the running Compose stack (profile core)",
+  "ray: needs the stand with EXECUTION=ray (profile ray); skipped when compute runs locally",
+]

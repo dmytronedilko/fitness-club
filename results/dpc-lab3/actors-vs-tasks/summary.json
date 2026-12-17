@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T22:27:33+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      2.5,
+      2.0
+    ],
+    "other_running_containers": 0
+  },
+  "table": [
+    {
+      "mode": "tasks",
+      "per_second_median": 17.55,
+      "p95_total_ms_median": 8498.3,
+      "first_pass_s_median": 2.084
+    },
+    {
+      "mode": "actors",
+      "per_second_median": 18.48,
+      "p95_total_ms_median": 8095.1,
+      "first_pass_s_median": 2.016
+    }
+  ],
+  "passed": true
+}
