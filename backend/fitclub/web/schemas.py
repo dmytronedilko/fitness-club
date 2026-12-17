@@ -1,0 +1,88 @@
+"""Request and response bodies of the Web API. Ids are strings, money is integer minor units with a
+currency, moments are ISO 8601 in UTC (the client shows them in the zone of the club)."""
+
+from datetime import UTC, datetime
+from typing import Annotated, Any
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+
+from ..domain.enrollment import OnFull, Payment, Status
+
+Moment = Annotated[datetime, AfterValidator(lambda value: value.astimezone(UTC))]
+
+
+class Money(BaseModel):
+    amount_minor: int
+    currency: str
+
+
+class Club(BaseModel):
+    id: str
+    name: str
+    tz: str
+
+
+class Trainer(BaseModel):
+    id: str
+    name: str
+
+
+class GymClass(BaseModel):
+    id: str
+    title: str
+    club: Club
+    trainer: Trainer
+    starts_at: Moment
+    duration_min: int
+    capacity: int
+    enrolled: int
+    free_seats: int
+    waiting: int
+    price: Money
+    cancelled: bool
+
+
+class ClassList(BaseModel):
+    items: list[GymClass]
+
+
+class ClassSummary(BaseModel):
+    id: str
+    title: str
+    starts_at: Moment
+    club: Club
+
+
+class Enrollment(BaseModel):
+    id: str
+    class_id: str
+    status: Status
+    payment: Payment
+    price: Money
+    queue_position: int | None
+    offer_expires_at: Moment | None
+    version: int
+    created_at: Moment
+    gym_class: ClassSummary
+
+
+class EnrollmentPage(BaseModel):
+    items: list[Enrollment]
+    next_cursor: str | None
+
+
+class EnrollmentCreate(BaseModel):
+    # unknown fields, such as user_id or status, are refused with 422 instead of being ignored
+    model_config = ConfigDict(extra="forbid")
+
+    class_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
+    on_full: OnFull = OnFull.REJECT
+    payment: Payment = Payment.MEMBERSHIP
+
+
+def money(amount_minor: int, currency: str) -> Money:
+    return Money(amount_minor=amount_minor, currency=currency)
+
+
+def club(row: dict[str, Any]) -> Club:
+    return Club(id=row["club_id"], name=row["club_name"], tz=row["club_tz"])

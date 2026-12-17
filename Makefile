@@ -38,7 +38,7 @@ contracts:
 	cd tools/lint && pnpm install --frozen-lockfile && pnpm run lint
 
 frontend:
-	cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm run build
+	cd frontend && pnpm install --frozen-lockfile && pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build
 
 compose-config:
 	$(COMPOSE) $(EVERY_PROFILE) config -q

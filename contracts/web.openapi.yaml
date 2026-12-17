@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: FitClub — Web API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     API відвідувача й тренера, доступний через nginx (`app-a`, `app-b`).
     Помилки — Problem Details (RFC 9457, `application/problem+json`).
-    Ідентифікатори — рядки. Гроші — цілі копійки. Час — RFC 3339 із зоною.
+    Ідентифікатори — рядки. Гроші — цілі копійки з валютою. Моменти — ISO 8601 в UTC; клієнт
+    показує їх у часовій зоні клубу (`club.tz`).
+    Клієнт має ігнорувати невідомі поля відповіді.
   license:
     name: MIT
     identifier: MIT
@@ -16,6 +18,10 @@ security: []
 tags:
   - name: service
     description: Службові маршрути, однакові для всіх тем курсу
+  - name: classes
+    description: Розклад групових тренувань
+  - name: enrollments
+    description: Запис на тренування та місце в черзі очікування
 
 paths:
   /health:
@@ -67,7 +73,229 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
+  /v1/classes:
+    get:
+      tags: [classes]
+      operationId: listClasses
+      summary: Майбутні тренування, від найближчого
+      security: []
+      responses:
+        "200":
+          description: Розклад
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClassList"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /v1/classes/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [classes]
+      operationId: getClass
+      summary: Одне тренування з кількістю вільних місць і довжиною черги
+      security: []
+      responses:
+        "200":
+          description: Тренування
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymClass"
+              examples:
+                yoga:
+                  value:
+                    id: class-yoga
+                    title: Йога
+                    club: {id: club-center, name: FitClub Центр, tz: Europe/Kyiv}
+                    trainer: {id: u-trainer1, name: Оксана Бондар}
+                    starts_at: "2027-01-16T17:00:00Z"
+                    duration_min: 60
+                    capacity: 1000
+                    enrolled: 1
+                    free_seats: 999
+                    waiting: 0
+                    price: {amount_minor: 25000, currency: UAH}
+                    cancelled: false
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /v1/enrollments:
+    get:
+      tags: [enrollments]
+      operationId: listEnrollments
+      summary: Мої записи, від найновіших
+      description: |
+        Порядок — за парою `(created_at, id)` за спаданням. Курсор непрозорий: передавайте
+        `next_cursor` попередньої сторінки без змін. `next_cursor: null` — сторінка остання.
+      x-course: list
+      security:
+        - userId: []
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: Сторінка списку
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrollmentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+    post:
+      tags: [enrollments]
+      operationId: createEnrollment
+      summary: Записатися на тренування або стати в чергу
+      description: |
+        В одній транзакції перевіряє тренування, займає місце й створює запис; 201 надсилається
+        після фіксації. Якщо місця немає, за `on_full: reject` (типово) відповідь — 409
+        `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
+        Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
+        `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+      x-course: main
+      security:
+        - userId: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnrollmentCreate"
+            examples:
+              normal:
+                summary: Тренування, де місць достатньо
+                value:
+                  class_id: class-yoga
+              scarce:
+                summary: Тренування з одним місцем — для гонки та 409
+                value:
+                  class_id: class-one
+                x-capacity: 1
+              missing:
+                summary: Такого тренування немає — 404
+                value:
+                  class_id: no-such-class
+              waitlist:
+                summary: Стати в чергу, якщо місць уже немає
+                value:
+                  class_id: class-one
+                  on_full: waitlist
+              single:
+                summary: Разове заняття за гроші, без абонемента
+                value:
+                  class_id: class-crossfit
+                  payment: single
+      responses:
+        "201":
+          description: Запис створено (`enrolled`) або користувач у черзі (`waiting`)
+          headers:
+            Location:
+              description: Адреса створеного запису
+              schema:
+                type: string
+            X-Request-ID:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+              examples:
+                enrolled:
+                  value:
+                    id: 7a0d2f8e-3f4b-4f43-9a3e-4a3f0f3f9d21
+                    class_id: class-yoga
+                    status: enrolled
+                    payment: membership
+                    price: {amount_minor: 0, currency: UAH}
+                    queue_position: null
+                    offer_expires_at: null
+                    version: 1
+                    created_at: "2026-12-17T18:04:11.512Z"
+                    gym_class:
+                      id: class-yoga
+                      title: Йога
+                      starts_at: "2027-01-16T17:00:00Z"
+                      club: {id: club-center, name: FitClub Центр, tz: Europe/Kyiv}
+                waiting:
+                  value:
+                    id: 0f6a1a52-07c5-4a39-8a5e-31c7a0d0f1aa
+                    class_id: class-one
+                    status: waiting
+                    payment: membership
+                    price: {amount_minor: 0, currency: UAH}
+                    queue_position: 1
+                    offer_expires_at: null
+                    version: 1
+                    created_at: "2026-12-17T18:05:02.114Z"
+                    gym_class:
+                      id: class-one
+                      title: Персональна розтяжка
+                      starts_at: "2027-01-17T17:00:00Z"
+                      club: {id: club-center, name: FitClub Центр, tz: Europe/Kyiv}
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+  /v1/enrollments/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [enrollments]
+      operationId: getEnrollment
+      summary: Один мій запис (чужий — 404)
+      x-course: object
+      security:
+        - userId: []
+      responses:
+        "200":
+          description: Запис
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Enrollment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
+  securitySchemes:
+    userId:
+      type: apiKey
+      in: header
+      name: X-User-Id
+      description: |
+        Ідентифікатор заздалегідь створеного користувача. Діє до ЛР3, де його замінить вхід.
+        Демокористувачі: `u-visitor1`, `u-visitor2`.
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
   headers:
     RetryAfter:
       description: Через скільки секунд повторити
@@ -79,6 +307,178 @@ components:
       schema:
         type: string
   schemas:
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457)
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          description: Які поля не пройшли перевірку (400, 422)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    Money:
+      type: object
+      required: [amount_minor, currency]
+      properties:
+        amount_minor:
+          type: integer
+          minimum: 0
+          description: Сума в мінімальних одиницях (копійках)
+        currency:
+          type: string
+          enum: [UAH]
+    Club:
+      type: object
+      required: [id, name, tz]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        tz:
+          type: string
+          description: Часова зона клубу (IANA)
+    GymClass:
+      type: object
+      required:
+        [id, title, club, trainer, starts_at, duration_min, capacity, enrolled, free_seats, waiting, price, cancelled]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        club:
+          $ref: "#/components/schemas/Club"
+        trainer:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        starts_at:
+          type: string
+          format: date-time
+        duration_min:
+          type: integer
+          minimum: 1
+        capacity:
+          type: integer
+          minimum: 1
+        enrolled:
+          type: integer
+          minimum: 0
+        free_seats:
+          type: integer
+          minimum: 0
+          description: Місця, які новий відвідувач може зайняти зараз (0, поки є черга)
+        waiting:
+          type: integer
+          minimum: 0
+        price:
+          $ref: "#/components/schemas/Money"
+        cancelled:
+          type: boolean
+    ClassList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymClass"
+    ClassSummary:
+      type: object
+      required: [id, title, starts_at, club]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        club:
+          $ref: "#/components/schemas/Club"
+    Enrollment:
+      type: object
+      required:
+        [id, class_id, status, payment, price, queue_position, offer_expires_at, version, created_at, gym_class]
+      properties:
+        id:
+          type: string
+        class_id:
+          type: string
+        status:
+          type: string
+          enum: [waiting, offered, enrolled, expired, cancelled]
+        payment:
+          type: string
+          enum: [membership, single]
+        price:
+          $ref: "#/components/schemas/Money"
+        queue_position:
+          type: [integer, "null"]
+          minimum: 1
+          description: Місце в черзі, лише для стану `waiting`
+        offer_expires_at:
+          type: [string, "null"]
+          format: date-time
+          description: До якого моменту (не включно) можна прийняти пропозицію, лише для `offered`
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        gym_class:
+          $ref: "#/components/schemas/ClassSummary"
+    EnrollmentPage:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Enrollment"
+        next_cursor:
+          type: [string, "null"]
+          description: "null — це остання сторінка"
+    EnrollmentCreate:
+      type: object
+      additionalProperties: false
+      required: [class_id]
+      properties:
+        class_id:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,128}$"
+        on_full:
+          type: string
+          enum: [reject, waitlist]
+          default: reject
+        payment:
+          type: string
+          enum: [membership, single]
+          default: membership
     Health:
       type: object
       required: [status]
@@ -88,6 +488,75 @@ components:
         instance:
           type: string
   responses:
+    BadRequest:
+      description: Пошкоджений JSON або курсор
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            malformed-json:
+              value:
+                type: https://fitclub.example/problems/malformed-json
+                title: Request body is not valid JSON
+                status: 400
+                instance: /v1/enrollments
+    Unauthorized:
+      description: Немає `X-User-Id` або такого користувача
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            unknown-user:
+              value:
+                type: https://fitclub.example/problems/unknown-user
+                title: Unknown user
+                status: 401
+                detail: Send X-User-Id with the id of an existing user
+                instance: /v1/enrollments
+    NotFound:
+      description: Ресурсу немає (або він чужий)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            class-not-found:
+              value:
+                type: https://fitclub.example/problems/class-not-found
+                title: Class not found
+                status: 404
+                instance: /v1/enrollments
+    Conflict:
+      description: Ресурсу не вистачає або стан не дозволяє операцію
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            class-full:
+              value:
+                type: https://fitclub.example/problems/class-full
+                title: No free seats
+                status: 409
+                detail: Repeat with on_full=waitlist to join the waiting list
+                instance: /v1/enrollments
+    Unprocessable:
+      description: Неправильні дані
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalid-request:
+              value:
+                type: https://fitclub.example/problems/invalid-request
+                title: Invalid request data
+                status: 422
+                instance: /v1/enrollments
+                errors:
+                  - {field: body.user_id, message: Extra inputs are not permitted}
     BadGateway:
       description: Жоден екземпляр API не відповів (відповідь формує nginx)
     Unavailable:

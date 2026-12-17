@@ -3,7 +3,7 @@
 web:
   openapi: contracts/web.openapi.yaml
   base: http://localhost:8080
-  items: [О1.6]
+  items: [О1.5, О1.6, Д1.1, Д1.2, Д1.3, Д1.4, Д1.5]
   instances:
     app-a: "http://localhost:8001"
     app-b: "http://localhost:8002"

@@ -55,16 +55,238 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/classes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Майбутні тренування, від найближчого */
+        get: operations["listClasses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/classes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Одне тренування з кількістю вільних місць і довжиною черги */
+        get: operations["getClass"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Мої записи, від найновіших
+         * @description Порядок — за парою `(created_at, id)` за спаданням. Курсор непрозорий: передавайте
+         *     `next_cursor` попередньої сторінки без змін. `next_cursor: null` — сторінка остання.
+         */
+        get: operations["listEnrollments"];
+        put?: never;
+        /**
+         * Записатися на тренування або стати в чергу
+         * @description В одній транзакції перевіряє тренування, займає місце й створює запис; 201 надсилається
+         *     після фіксації. Якщо місця немає, за `on_full: reject` (типово) відповідь — 409
+         *     `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
+         *     Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
+         *     `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+         */
+        post: operations["createEnrollment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/enrollments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** Один мій запис (чужий — 404) */
+        get: operations["getEnrollment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Problem Details (RFC 9457) */
+        Problem: {
+            /** Format: uri */
+            type: string;
+            title: string;
+            status: number;
+            detail?: string;
+            instance?: string;
+            /** @description Які поля не пройшли перевірку (400, 422) */
+            errors?: {
+                field: string;
+                message: string;
+            }[];
+        };
+        Money: {
+            /** @description Сума в мінімальних одиницях (копійках) */
+            amount_minor: number;
+            /** @enum {string} */
+            currency: "UAH";
+        };
+        Club: {
+            id: string;
+            name: string;
+            /** @description Часова зона клубу (IANA) */
+            tz: string;
+        };
+        GymClass: {
+            id: string;
+            title: string;
+            club: components["schemas"]["Club"];
+            trainer: {
+                id: string;
+                name: string;
+            };
+            /** Format: date-time */
+            starts_at: string;
+            duration_min: number;
+            capacity: number;
+            enrolled: number;
+            /** @description Місця, які новий відвідувач може зайняти зараз (0, поки є черга) */
+            free_seats: number;
+            waiting: number;
+            price: components["schemas"]["Money"];
+            cancelled: boolean;
+        };
+        ClassList: {
+            items: components["schemas"]["GymClass"][];
+        };
+        ClassSummary: {
+            id: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            club: components["schemas"]["Club"];
+        };
+        Enrollment: {
+            id: string;
+            class_id: string;
+            /** @enum {string} */
+            status: "waiting" | "offered" | "enrolled" | "expired" | "cancelled";
+            /** @enum {string} */
+            payment: "membership" | "single";
+            price: components["schemas"]["Money"];
+            /** @description Місце в черзі, лише для стану `waiting` */
+            queue_position: number | null;
+            /**
+             * Format: date-time
+             * @description До якого моменту (не включно) можна прийняти пропозицію, лише для `offered`
+             */
+            offer_expires_at: string | null;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            gym_class: components["schemas"]["ClassSummary"];
+        };
+        EnrollmentPage: {
+            items: components["schemas"]["Enrollment"][];
+            /** @description null — це остання сторінка */
+            next_cursor: string | null;
+        };
+        EnrollmentCreate: {
+            class_id: string;
+            /**
+             * @default reject
+             * @enum {string}
+             */
+            on_full: "reject" | "waitlist";
+            /**
+             * @default membership
+             * @enum {string}
+             */
+            payment: "membership" | "single";
+        };
         Health: {
             status: string;
             instance?: string;
         };
     };
     responses: {
+        /** @description Пошкоджений JSON або курсор */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Немає `X-User-Id` або такого користувача */
+        Unauthorized: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Ресурсу немає (або він чужий) */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Ресурсу не вистачає або стан не дозволяє операцію */
+        Conflict: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Неправильні дані */
+        Unprocessable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Жоден екземпляр API не відповів (відповідь формує nginx) */
         BadGateway: {
             headers: {
@@ -83,7 +305,9 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        Id: string;
+    };
     requestBodies: never;
     headers: {
         /** @description Через скільки секунд повторити */
@@ -157,6 +381,132 @@ export interface operations {
                 };
             };
             502: components["responses"]["BadGateway"];
+        };
+    };
+    listClasses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Розклад */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassList"];
+                };
+            };
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    getClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Тренування */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymClass"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listEnrollments: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сторінка списку */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrollmentPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnrollmentCreate"];
+            };
+        };
+        responses: {
+            /** @description Запис створено (`enrolled`) або користувач у черзі (`waiting`) */
+            201: {
+                headers: {
+                    /** @description Адреса створеного запису */
+                    Location?: string;
+                    "X-Request-ID": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEnrollment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Запис */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Enrollment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

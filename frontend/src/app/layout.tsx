@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { UserSwitcher } from "@/components/user";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           <Link href="/staff">Тренер</Link>
           <Link href="/admin">Адміністратор</Link>
           <Link href="/kiosk">Турнікет</Link>
+          <UserSwitcher />
         </nav>
         <main>{children}</main>
       </body>

@@ -1,0 +1,124 @@
+### Останнє місце: 201 і Location
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": "class-one"}
+< 201 Created
+< location: /v1/enrollments/00208c97-51b5-4003-b859-78ffa732dbba
+< content-type: application/json
+< x-request-id: 8c8daa46e720948df6c8118473f392d0
+< x-instance: app-a
+< {"id": "00208c97-51b5-4003-b859-78ffa732dbba", "class_id": "class-one", "status": "enrolled", "payment": "membership", "price": {"amount_minor": 0, "currency": "UAH"}, "queue_position": null, "offer_expires_at": null, "version": 1, "created_at": "2026-12-17T17:55:07.526169Z", "gym_class": {"id": "class-one", "title": "Персональна розтяжка", "starts_at": "2027-01-17T17:35:40.541839Z", "club": {"id": "club-center", "name": "FitClub Центр", "tz": "Europe/Kyiv"}}}
+
+### Місць немає: 409
+> POST /v1/enrollments   X-User-Id: u-visitor2
+> {"class_id": "class-one"}
+< 409 Conflict
+< content-type: application/problem+json
+< x-request-id: e9c89ecc32eeec839cb223599d1eae16
+< x-instance: app-b
+< {"type": "https://fitclub.example/problems/class-full", "title": "No free seats", "status": 409, "detail": "Repeat with on_full=waitlist to join the waiting list", "instance": "/v1/enrollments"}
+
+### Стати в чергу: 201, waiting
+> POST /v1/enrollments   X-User-Id: u-visitor2
+> {"class_id": "class-one", "on_full": "waitlist"}
+< 201 Created
+< location: /v1/enrollments/9391580f-d118-4d84-83af-684dd9872067
+< content-type: application/json
+< x-request-id: b3651ab72c64d9006cfcfde0017e46c8
+< x-instance: app-a
+< {"id": "9391580f-d118-4d84-83af-684dd9872067", "class_id": "class-one", "status": "waiting", "payment": "membership", "price": {"amount_minor": 0, "currency": "UAH"}, "queue_position": 1, "offer_expires_at": null, "version": 1, "created_at": "2026-12-17T17:55:07.612062Z", "gym_class": {"id": "class-one", "title": "Персональна розтяжка", "starts_at": "2027-01-17T17:35:40.541839Z", "club": {"id": "club-center", "name": "FitClub Центр", "tz": "Europe/Kyiv"}}}
+
+### Повторний запис того самого користувача: 409
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": "class-one"}
+< 409 Conflict
+< content-type: application/problem+json
+< x-request-id: 7355fa09fff8aa36d407e4fee45fa40d
+< x-instance: app-b
+< {"type": "https://fitclub.example/problems/already-enrolled", "title": "Already enrolled or waiting for this class", "status": 409, "instance": "/v1/enrollments"}
+
+### Тренування немає: 404
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": "no-such-class"}
+< 404 Not Found
+< content-type: application/problem+json
+< x-request-id: 34332f7fb5c518559a7693a4b257b3fc
+< x-instance: app-a
+< {"type": "https://fitclub.example/problems/class-not-found", "title": "Class not found", "status": 404, "instance": "/v1/enrollments"}
+
+### Пошкоджений JSON: 400
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": 
+< 400 Bad Request
+< content-type: application/problem+json
+< x-request-id: f4828f134478d3b53ae9e8bfc3b2022c
+< x-instance: app-b
+< {"type": "https://fitclub.example/problems/malformed-json", "title": "Request body is not valid JSON", "status": 400, "instance": "/v1/enrollments", "errors": [{"field": "body.13", "message": "JSON decode error"}]}
+
+### Власник у тілі: 422
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": "class-yoga", "user_id": "u-visitor2"}
+< 422 Unprocessable Content
+< content-type: application/problem+json
+< x-request-id: 171d4bd994fed3c2656d0a009dead2e9
+< x-instance: app-a
+< {"type": "https://fitclub.example/problems/invalid-request", "title": "Invalid request data", "status": 422, "instance": "/v1/enrollments", "errors": [{"field": "body.user_id", "message": "Extra inputs are not permitted"}]}
+
+### Без X-User-Id: 401
+> GET /v1/enrollments
+< 401 Unauthorized
+< content-type: application/problem+json
+< x-request-id: 6bf43465d4be3d1c1904950552efdc73
+< x-instance: app-b
+< {"type": "https://fitclub.example/problems/unknown-user", "title": "Unknown user", "status": 401, "detail": "Send X-User-Id with the id of an existing user", "instance": "/v1/enrollments"}
+
+### Чужий запис: 404
+> GET /v1/enrollments/00208c97-51b5-4003-b859-78ffa732dbba   X-User-Id: u-visitor2
+< 404 Not Found
+< content-type: application/problem+json
+< x-request-id: 05f8e1dfcccbbc82355d2fa84d8f84aa
+< x-instance: app-a
+< {"type": "https://fitclub.example/problems/enrollment-not-found", "title": "Enrollment not found", "status": 404, "instance": "/v1/enrollments/00208c97-51b5-4003-b859-78ffa732dbba"}
+
+### Другий запис для списку: 201
+> POST /v1/enrollments   X-User-Id: u-visitor1
+> {"class_id": "class-yoga"}
+< 201 Created
+< location: /v1/enrollments/cc52d325-d17b-48ad-b51a-a2489bd6f1b7
+< content-type: application/json
+< x-request-id: f4602794ac5e859cbbcc13656a4f86b8
+< x-instance: app-b
+< {"id": "cc52d325-d17b-48ad-b51a-a2489bd6f1b7", "class_id": "class-yoga", "status": "enrolled", "payment": "membership", "price": {"amount_minor": 0, "currency": "UAH"}, "queue_position": null, "offer_expires_at": null, "version": 1, "created_at": "2026-12-17T17:55:08.191505Z", "gym_class": {"id": "class-yoga", "title": "Йога", "starts_at": "2027-01-16T17:35:40.541839Z", "club": {"id": "club-center", "name": "FitClub Центр", "tz": "Europe/Kyiv"}}}
+
+### Список, сторінка 1
+> GET /v1/enrollments?limit=1   X-User-Id: u-visitor1
+< 200 OK
+< content-type: application/json
+< x-request-id: 9044a165781b4424ec1087503b130aaf
+< x-instance: app-a
+< {"items": [{"id": "cc52d325-d17b-48ad-b51a-a2489bd6f1b7", "class_id": "class-yoga", "status": "enrolled", "payment": "membership", "price": {"amount_minor": 0, "currency": "UAH"}, "queue_position": null, "offer_expires_at": null, "version": 1, "created_at": "2026-12-17T17:55:08.191505Z", "gym_class": {"id": "class-yoga", "title": "Йога", "starts_at": "2027-01-16T17:35:40.541839Z", "club": {"id": "club-center", "name": "FitClub Центр", "tz": "Europe/Kyiv"}}}], "next_cursor": "WyIyMDI2LTEyLTE3VDE3OjU1OjA4LjE5MTUwNSswMDowMCIsImNjNTJkMzI1LWQxN2ItNDhhZC1iNTFhLWEyNDg5YmQ2ZjFiNyJd"}
+
+### Список, сторінка 2 (остання)
+> GET /v1/enrollments?limit=1&cursor=WyIyMDI2LTEyLTE3VDE3OjU1OjA4LjE5MTUwNSswMDowMCIsImNjNTJkMzI1LWQxN2ItNDhhZC1iNTFhLWEyNDg5YmQ2ZjFiNyJd   X-User-Id: u-visitor1
+< 200 OK
+< content-type: application/json
+< x-request-id: 53234f1b17536cf3b4269044a5848613
+< x-instance: app-b
+< {"items": [{"id": "00208c97-51b5-4003-b859-78ffa732dbba", "class_id": "class-one", "status": "enrolled", "payment": "membership", "price": {"amount_minor": 0, "currency": "UAH"}, "queue_position": null, "offer_expires_at": null, "version": 1, "created_at": "2026-12-17T17:55:07.526169Z", "gym_class": {"id": "class-one", "title": "Персональна розтяжка", "starts_at": "2027-01-17T17:35:40.541839Z", "club": {"id": "club-center", "name": "FitClub Центр", "tz": "Europe/Kyiv"}}}], "next_cursor": null}
+
+### Пошкоджений курсор: 400
+> GET /v1/enrollments?cursor=garbage   X-User-Id: u-visitor1
+< 400 Bad Request
+< content-type: application/problem+json
+< x-request-id: 2054c57f2cfd7884b884d5d2a0c37747
+< x-instance: app-a
+< {"type": "https://fitclub.example/problems/invalid-cursor", "title": "Invalid cursor", "status": 400, "detail": "Use next_cursor of the previous page as is", "instance": "/v1/enrollments"}
+
+### Метод, якого ресурс не має: 405 і Allow (RFC 9110, 15.5.6)
+> PUT /v1/enrollments   X-User-Id: u-visitor1
+< 405 Method Not Allowed
+< allow: GET, POST
+< content-type: application/problem+json
+< x-request-id: 4e0b8ac2117d08e2a0af9081c1e8a5e1
+< x-instance: app-b
+< {"type": "https://fitclub.example/problems/method-not-allowed", "title": "Method Not Allowed", "status": 405, "instance": "/v1/enrollments"}
+

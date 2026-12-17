@@ -1,7 +1,8 @@
 """Request id and one JSON log line per request.
 
 X-Request-ID is taken from the request when it looks sane, otherwise generated, and is returned
-in every response. The log line has the route template (/v1/classes/{id}), never the path, the
+in every response. A valid W3C traceparent header adds its trace id to the log line as trace_id.
+The log line has the route template (/v1/classes/{id}), never the path, the
 query string, headers or bodies, so tickets, tokens and passwords cannot reach the log.
 """
 
@@ -16,6 +17,21 @@ from . import config, metrics, problems
 from .jsonlog import log
 
 _SANE_ID = re.compile(r"[A-Za-z0-9._:-]{1,128}")
+
+
+# W3C Trace Context: version-traceid-parentid-flags, lowercase hex. Version ff is invalid, ids of
+# only zeros are invalid, and only versions after 00 may carry more fields.
+_TRACEPARENT = re.compile(r"([0-9a-f]{2})-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}(-.*)?")
+
+
+def _trace_id(header: str) -> str | None:
+    match = _TRACEPARENT.fullmatch(header)
+    if not match:
+        return None
+    version, trace_id, parent_id, rest = match.groups()
+    if version == "ff" or (version == "00" and rest) or not int(trace_id, 16) or not int(parent_id, 16):
+        return None
+    return trace_id
 
 
 def _route_template(request: Request) -> str:
@@ -41,8 +57,10 @@ async def observe(request: Request, call_next: RequestResponseEndpoint) -> Respo
         elapsed = time.perf_counter() - started
         route = _route_template(request)
         metrics.observe(request.method, route, status, elapsed)
+        trace_id = _trace_id(request.headers.get("traceparent", ""))
         log(
             "http.request",
+            **({"trace_id": trace_id} if trace_id else {}),
             request_id=request_id,
             method=request.method,
             route=route,

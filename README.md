@@ -12,8 +12,20 @@
 черзі на 15 хвилин. Вхід через турнікет списує відвідування клубу й оновлює заповненість залу.
 Адміністратор бачить прогнози, звіти та потокову панель.
 
-Поточний стан: **етап 0 (фундамент)**. Предметних маршрутів ще немає; є процеси, службові маршрути,
-схема бази з демоданими, стенд і макет клієнта. Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
+Поточний стан: **етап 1 (запис на тренування)**, Web ЛР1. Працюють розклад, запис або черга очікування,
+список своїх записів і клієнт. Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
+
+**Головна операція** — `POST /v1/enrollments`: в одній транзакції перевіряє тренування, займає місце й
+створює запис; якщо місця немає, ставить у чергу (`on_full: waitlist`) або відповідає 409.
+
+**Ролі:** відвідувач записується; тренер (з ЛР3) скасовує тренування.
+
+**Інваріанти:** записаних не більше, ніж місць; звільнене місце пропонується рівно одному першому в черзі;
+у користувача один активний запис на тренування.
+
+![Стани запису на тренування](docs/diagrams/enrollment-states.svg)
+
+Сутності, таблиця переходів, інваріанти та числові параметри моделі — у [docs/model.md](docs/model.md).
 
 ## 3. Архітектура
 
@@ -33,6 +45,10 @@ Spark master, workers, runner, stream        образ analytics/
 
 спільні: PostgreSQL 17, Kafka 4.3 (аліас broker)
 ```
+
+Шлях головної операції:
+
+![Шлях запиту на запис](docs/diagrams/lab1-architecture.svg)
 
 ### Спільний проєкт
 
@@ -76,10 +92,23 @@ curl -i http://localhost:8080/health
 curl -i http://localhost:8000/health
 ```
 
-Клієнт (поза Compose):
+Клієнт (поза Compose), відкривається на http://localhost:8081:
 
 ```bash
 cd frontend && pnpm install && pnpm dev
+```
+
+До ЛР3 входу немає: демокористувача вибирають у шапці клієнта, а запити до API надсилають із заголовком
+`X-User-Id` (`u-visitor1` або `u-visitor2`):
+
+```bash
+curl -i http://localhost:8080/v1/enrollments -H 'X-User-Id: u-visitor1'
+```
+
+Повернути демодані до початкового стану (видаляє томи цього проєкту):
+
+```bash
+docker compose --profile core down -v
 ```
 
 | Профіль | Що піднімає |
@@ -112,8 +141,25 @@ cd frontend && pnpm install && pnpm dev
 
 ## 6. Лабораторні роботи
 
-Зіставлення пунктів обох курсів із кодом, командами перевірки та результатами —
+Докладне зіставлення пунктів обох курсів із кодом, командами перевірки та результатами —
 [docs/traceability.md](docs/traceability.md).
+
+### Web ЛР1. Контракт, модель і перша операція
+
+| Пункт | Де реалізовано | Як перевірити |
+|---|---|---|
+| О1.1 модель | [docs/model.md](docs/model.md), `backend/fitclub/domain/` | `make test` |
+| О1.2 схема бази | `migrations/001_web_core.sql`, `migrations/004_web_enrollment.sql` | `make verify-stack` |
+| О1.3 контракт | [contracts/web.openapi.yaml](contracts/web.openapi.yaml) | `make contracts` |
+| О1.4 головна операція | `backend/fitclub/web/enrollments.py` | `make verify-stack` |
+| О1.5 список із курсором | `backend/fitclub/web/cursor.py` | `make verify-stack` |
+| О1.6 система, `/health`, журнал | `compose.yaml`, `backend/fitclub/platform/` | `make verify-stack` |
+| О1.7 клієнт | `frontend/` | `make frontend`, далі вручну на :8081 |
+| Д1.1 правила за часом | `backend/fitclub/domain/time_rules.py` | `make test` |
+| Д1.2 клієнт іншою мовою | `frontend/`, TypeScript | `make frontend` |
+| Д1.3 правило RFC 9110 | `backend/tests/test_rfc9110.py` | `make test` |
+| Д1.4 `traceparent` | `backend/fitclub/platform/middleware.py` | `make test` |
+| Д1.5 гроші й час | `backend/fitclub/domain/`, `frontend/src/lib/format.ts` | `make test`, `make frontend` |
 
 ## 7. Досліди
 
@@ -125,12 +171,26 @@ make verify
 
 `verify` = `verify-static` (ruff, pytest, лінтери контрактів, eslint, tsc, збирання клієнта,
 `docker compose config`) + `verify-stack` (стенд `core` і smoke-тести на ньому; потрібен працюючий Docker).
+| Дослід | Команда | Що видно |
+|---|---|---|
+| Головна операція, помилки, список (ЛР1) | `uv run --project backend python results/web-lab1/session.py` на піднятому `core` | справжні запити й відповіді; записаний прогін — [results/web-lab1/session.txt](results/web-lab1/session.txt) |
+
 Досліди з вимірюваннями починаються з етапу 2; їх ще немає.
 
 ## 8. Межі гарантій і керовані відмови
 
 Механізм керованих відмов спільний для всіх процесів і описаний у [docs/faults.md](docs/faults.md).
-Місця відмов у предметному коді та межі гарантій додаються разом із відповідними етапами.
+Місця відмов у предметному коді додаються разом із відповідними етапами.
+
+Межі гарантій після ЛР1:
+
+- `X-User-Id` не є автентифікацією: будь-хто може назватися будь-яким користувачем. Вхід з'являється в ЛР3.
+- Місце займається під `SELECT … FOR UPDATE` рядка тренування, але дослід з одночасними запитами ще не
+  проводився: це О2.1.
+- Ключа ідемпотентності ще немає: якщо відповідь 201 загубилася, повтор поверне 409 `already-enrolled`,
+  а не збережений результат. Це О2.2 і О2.3.
+- Прийняття пропозиції, скасування та видача місця з черги ще не реалізовані (етапи 3 і 10); списання
+  заняття з абонемента — етап 7.
 
 ## 9. Внесок учасників
 

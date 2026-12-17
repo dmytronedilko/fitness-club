@@ -32,6 +32,25 @@
 | Збирач звітів | `reports/template.typ`, `tools/reports/build.py` | `make reports` | **перевірено** пробною збіркою на тимчасовому змісті; справжні звіти — після відповідних етапів |
 | CI | `.github/workflows/ci.yml` | пуш у GitHub | **не перевірено** (репозиторій не пушився) |
 
+## Етап 1. Запис на тренування (Web ЛР1)
+
+Виконавці всіх пунктів: Неділько Д.С., Касатонов З.К. Запуски — 2026-12-17, профіль `core`.
+«`make test`» — тести без Docker, «стенд» — `make verify-stack` (nginx, `app-a`, `app-b`, PostgreSQL 17.11).
+
+| Пункт | Де | Як перевірити | Результат |
+|---|---|---|---|
+| О1.1 ядро: модель, стани, інваріанти | `docs/model.md`, `backend/fitclub/domain/enrollment.py` | `make test` (`test_domain_enrollment.py`) | **перевірено**: дозволені рівно 6 переходів із 25 пар станів; рішення про місце або чергу покрите таблицею випадків |
+| О1.2 ядро: схема й міграції | `migrations/004_web_enrollment.sql` | стенд (`test_stack_enrollments.py`, `test_constraints`) | **перевірено** на PostgreSQL: CHECK, FK, NOT NULL і два часткові UNIQUE відхиляють неправильні рядки |
+| О1.3 ядро: контракт | `contracts/web.openapi.yaml` | `make contracts`; `make test` (`test_contract.py`) | **перевірено**: Redocly без зауважень; маршрути, методи й поля тіл збігаються з кодом; приклади `normal`, `scarce`, `missing` проходять валідацію |
+| О1.4 ядро: головна операція | `backend/fitclub/web/enrollments.py` | стенд; `results/web-lab1/session.txt` | **перевірено**: 201 + `Location` після фіксації; 400, 404, 409, 422; помилка після `UPDATE` місць і помилка самого `COMMIT` дають 500 без змін у базі |
+| О1.5 список із курсором | `backend/fitclub/web/cursor.py`, `enrollments.py` | `make test` (`test_cursor.py`); стенд | **перевірено**: 7 рядків з однаковим `created_at` прочитано по 3 через обидва екземпляри без пропусків і дублів; чужих немає; пошкоджений курсор — 400; `limit` 0 і 51 — 422 |
+| О1.7 ядро: клієнт | `frontend/src/` | `make frontend`; вручну в браузері | **перевірено**: 7 тестів клієнта; у браузері через nginx — запис, 409 з Problem Details, стати в чергу (місце 1), «Мої записи» з 13 рядків прочитано двома сторінками |
+| Д1.1 правила за часом — чисті функції | `backend/fitclub/domain/time_rules.py` | `make test` (`test_domain_time.py`) | **перевірено**: поточний час передається параметром; момент без зони відхиляється |
+| Д1.2 клієнт іншою мовою | `frontend/` (TypeScript; сервер — Python) | `make frontend` | **перевірено** |
+| Д1.3 правило RFC як тест | `backend/tests/test_rfc9110.py`, `platform/problems.py` | `make test` | **перевірено**: RFC 9110 §15.5.6, `Allow` у 405. Тест знайшов помилку (на `PUT /v1/enrollments` було `Allow: POST`), її виправлено |
+| Д1.4 `traceparent` → `trace_id` | `backend/fitclub/platform/middleware.py` | `make test` (`test_traceparent.py`) | **перевірено**: 3 правильні й 10 неправильних значень; `trace_id` видно в журналі `app-a` на стенді |
+| Д1.5 гроші, величини, час | `domain/time_rules.py`, `frontend/src/lib/format.ts` | `make test`; `make frontend`; стенд | **перевірено**: копійки цілими; межа доби абонемента влітку й узимку; доби 23 і 25 годин; 15 хвилин через переведення годинника; показ у зоні клубу. Строк пропозиції перевірено на рівні функції: прийняття пропозиції з'явиться на етапі 3 |
+
 ## Пункти ЛР
 
 | Курс | ЛР | Пункти | Етап | Статус |
