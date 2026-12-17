@@ -1,4 +1,4 @@
-"""Periodic work of an API instance: expired idempotency keys and expired offers.
+"""Periodic work of an API instance: expired idempotency keys, offers, sessions and login state.
 
 Both instances run it. Each step skips rows another transaction holds, so they do not interfere.
 """
@@ -16,6 +16,8 @@ async def run_once() -> None:
         try:
             keys = await idempotency.purge(conn)
             offers = await seats.expire_offers(conn)
+            for table in ("session", "revoked_token", "oidc_login"):
+                await conn.execute(f"DELETE FROM {table} WHERE expires_at <= now()")  # noqa: S608 - fixed names
         finally:
             await conn.set_autocommit(False)
     if keys or offers:

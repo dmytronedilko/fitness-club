@@ -1,0 +1,11 @@
+case,origin,sec_fetch_site,expected,status,type,enrollments,idempotency_keys,allow_origin
+наш клієнт,http://localhost:8081,same-site,201,201,,1,1,http://localhost:8081
+клієнт без браузера,—,—,201,201,,1,1,—
+сторінка на іншому порту,http://localhost:8082,same-site,403,403,cross-origin-request,0,0,—
+сторінка іншого сайту,http://127.0.0.1:8082,cross-site,403,403,cross-origin-request,0,0,—
+"чужий домен, старий браузер",http://evil.example,—,403,403,cross-origin-request,0,0,—
+пісочниця iframe,null,cross-site,403,403,cross-origin-request,0,0,—
+схожий origin,http://localhost:8081.evil.example,—,403,403,cross-origin-request,0,0,—
+"без Origin, same-site",—,same-site,403,403,cross-origin-request,0,0,—
+"без Origin, cross-site",—,cross-site,403,403,cross-origin-request,0,0,—
+"наш Origin, але cross-site",http://localhost:8081,cross-site,403,403,cross-origin-request,0,0,http://localhost:8081

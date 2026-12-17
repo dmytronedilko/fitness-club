@@ -55,6 +55,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Вхід; сесія в cookie
+         * @description Створює сесію на сервері й повертає її непрозорий токен у cookie `session`
+         *     (`HttpOnly`, `SameSite=Lax`). Сесія діє для обох екземплярів і закінчується через 8 годин
+         *     або після виходу. Після п'яти невдалих спроб для одного логіна за 5 хвилин — 429.
+         */
+        post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * JWT для клієнта без cookie
+         * @description Та сама перевірка пароля й той самий ліміт спроб, що у входу. Токен діє 15 хвилин;
+         *     `POST /v1/auth/logout` із цим токеном відкликає його на обох екземплярах.
+         */
+        post: operations["issueToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Вихід
+         * @description Знищує сесію з cookie або відкликає JWT із заголовка `Authorization`.
+         */
+        post: operations["logout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/oidc/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Почати вхід через OpenID Connect (Keycloak, профіль `extras`) */
+        get: operations["oidcLogin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/oidc/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Повернення від провайдера; створює сесію й веде в клієнт */
+        get: operations["oidcCallback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Поточна особа й роль */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/classes": {
         parameters: {
             query?: never;
@@ -91,6 +205,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/classes/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example class-stretching */
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Скасувати тренування (лише його тренер)
+         * @description Функція персоналу. Ролі `user` — 403. Тренування іншого тренера — 404, як і відсутнє.
+         *     В одній транзакції тренування стає скасованим, а всі його активні записи, черга та
+         *     пропозиції — `cancelled`. Повторний виклик нічого не змінює.
+         */
+        post: operations["closeClass"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments": {
         parameters: {
             query?: never;
@@ -111,7 +250,7 @@ export interface paths {
          *     після фіксації. Якщо місця немає, за `on_full: reject` (типово) відповідь — 409
          *     `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
          *     Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
-         *     `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+         *     `membership-not-usable`. Власник — користувач сесії або токена; поле власника в тілі — 422.
          *
          *     `Idempotency-Key` обов'язковий (немає — 400). Ключ, відбиток тіла й відповідь зберігаються в
          *     транзакції предметної зміни на 24 години. Повтор із тим самим тілом повертає збережену
@@ -301,6 +440,28 @@ export interface components {
         EnrollmentUpdate: {
             note: string | null;
         };
+        Credentials: {
+            login: string;
+            /** Format: password */
+            password: string;
+        };
+        SessionInfo: {
+            /** Format: date-time */
+            expires_at: string;
+        };
+        TokenInfo: {
+            access_token: string;
+            /** @enum {string} */
+            token_type: "Bearer";
+            /** Format: date-time */
+            expires_at: string;
+        };
+        Me: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            role: "user" | "staff";
+        };
         Health: {
             status: string;
             instance?: string;
@@ -316,9 +477,48 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Немає `X-User-Id` або такого користувача */
+        /** @description Немає дійсної сесії або токена */
         Unauthorized: {
             headers: {
+                /** @description `Bearer` */
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Неправильний логін або пароль (відповідь однакова для обох випадків) */
+        InvalidCredentials: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Роль не дозволяє дію (`staff-only`) або запит зі стороннього сайту (`cross-origin-request`) */
+        Forbidden: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Змінювальний запит зі стороннього походження або сайту, відхилений до виконання */
+        CrossOrigin: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Забагато невдалих спроб входу; лічильник спільний для екземплярів */
+        TooManyLoginAttempts: {
+            headers: {
+                "Retry-After": components["headers"]["RetryAfter"];
                 [name: string]: unknown;
             };
             content: {
@@ -493,6 +693,178 @@ export interface operations {
             502: components["responses"]["BadGateway"];
         };
     };
+    login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Вхід виконано */
+            200: {
+                headers: {
+                    /** @description Cookie сесії */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionInfo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["InvalidCredentials"];
+            403: components["responses"]["CrossOrigin"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyLoginAttempts"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    issueToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Credentials"];
+            };
+        };
+        responses: {
+            /** @description Токен */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenInfo"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["InvalidCredentials"];
+            403: components["responses"]["CrossOrigin"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyLoginAttempts"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    logout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Вихід виконано */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    oidcLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Перенаправлення до провайдера з `state`, `nonce` і PKCE */
+            302: {
+                headers: {
+                    /** @description Сторінка входу провайдера */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    oidcCallback: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Вхід виконано, cookie сесії встановлено */
+            303: {
+                headers: {
+                    /** @description Адреса клієнта */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description `oidc-login-rejected`: цей браузер не починав такий вхід, вхід уже використано або
+             *     токени провайдера не пройшли перевірку
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `no-role`: обліковий запис провайдера не має ролі `user` чи `staff` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Поточний користувач */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
     listClasses: {
         parameters: {
             query?: never;
@@ -535,6 +907,34 @@ export interface operations {
                 };
             };
             404: components["responses"]["NotFound"];
+        };
+    };
+    closeClass: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example class-stretching */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Скасоване тренування */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymClass"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["Exhausted"];
         };
     };
     listEnrollments: {
@@ -596,6 +996,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
@@ -659,6 +1060,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
@@ -689,6 +1091,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
@@ -720,6 +1123,7 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];

@@ -176,7 +176,7 @@ async def cancel_enrollment(enrollment_id: str, user_id: ChangingUser, response:
     async with db.connection() as conn:
         async with conn.transaction():
             found = await _one(conn, enrollment_id, user_id)
-            await seats.cancel(conn, enrollment_id, found.class_id)
+            await seats.cancel(conn, enrollment_id, found.class_id, user_id)
             cancelled = await _one(conn, enrollment_id, user_id)
     response.headers["ETag"] = conditional.etag(cancelled.version)
     return cancelled
@@ -190,7 +190,7 @@ async def accept_offer(
         async with conn.transaction():
             found = await _one(conn, enrollment_id, user_id)
             versions = conditional.required_versions(if_match)
-            await seats.accept(conn, enrollment_id, found.class_id, versions)
+            await seats.accept(conn, enrollment_id, found.class_id, user_id, versions)
             accepted = await _one(conn, enrollment_id, user_id)
     response.headers["ETag"] = conditional.etag(accepted.version)
     return accepted

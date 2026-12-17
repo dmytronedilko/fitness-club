@@ -1,0 +1,9 @@
+step,expected,status,type
+вхід через app-a,200,200,
+GET /v1/me через app-b,200,200,
+вихід через app-b,204,204,
+GET /v1/me через app-a тим самим cookie,401,401,unauthenticated
+GET /v1/me через app-b тим самим cookie,401,401,unauthenticated
+неправильний пароль,401,401,invalid-credentials
+невідомий логін,401,401,invalid-credentials
+лише X-User-Id,401,401,unauthenticated

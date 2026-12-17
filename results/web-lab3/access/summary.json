@@ -1,0 +1,18 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:09:14+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.1,
+      2.5,
+      3.1
+    ],
+    "other_running_containers": 0
+  },
+  "session_steps": 8,
+  "requests": 15,
+  "refused": 13,
+  "refused_that_changed_the_database": 0,
+  "passed": true
+}

@@ -4,6 +4,7 @@ import type { components } from "./api/web";
 type Schemas = components["schemas"];
 export type GymClass = Schemas["GymClass"];
 export type Enrollment = Schemas["Enrollment"];
+export type Me = Schemas["Me"];
 export type EnrollmentCreate = { class_id: string; on_full?: "reject" | "waitlist"; payment?: "membership" | "single" };
 
 /** A failed request. `slug` is the last segment of the Problem Details `type`. */
@@ -50,49 +51,60 @@ export async function toError(response: Response): Promise<ApiError> {
   return new ApiError(response.status, "not-a-problem", title, null, requestId, retryAfter);
 }
 
+export const API_URL = process.env.NEXT_PUBLIC_WEB_API_URL ?? "http://localhost:8080";
+
 export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) => fetch(...args)) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     let response: Response;
     try {
-      response = await fetcher(baseUrl + path, { cache: "no-store", ...init });
+      // the session is an HttpOnly cookie: the browser attaches it, this code never sees it
+      response = await fetcher(baseUrl + path, { cache: "no-store", credentials: "include", ...init });
     } catch {
       throw new ApiError(0, "network", "Server is unreachable", null, null);
     }
     if (!response.ok) throw await toError(response);
+    if (response.status === 204) return undefined as T;
     // Only the fields the client uses are read, so unknown extra fields do no harm.
     return (await response.json()) as T;
   }
 
-  const as = (userId: string) => ({ "X-User-Id": userId });
   const enrollment = (id: string, action: string) => `/v1/enrollments/${encodeURIComponent(id)}/${action}`;
 
   return {
+    me: () => request<Me>("/v1/me"),
+    login: (login: string, password: string) =>
+      request<Schemas["SessionInfo"]>("/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login, password }),
+      }),
+    logout: () => request<void>("/v1/auth/logout", { method: "POST" }),
+    /** Staff only; the server decides, whatever the page shows. */
+    closeClass: (id: string) =>
+      request<GymClass>(`/v1/classes/${encodeURIComponent(id)}/close`, { method: "POST" }),
+    getEnrollment: (id: string) => request<Enrollment>(`/v1/enrollments/${encodeURIComponent(id)}`),
     classes: async () => (await request<Schemas["ClassList"]>("/v1/classes")).items,
     gymClass: (id: string) => request<GymClass>(`/v1/classes/${encodeURIComponent(id)}`),
     /** One attempt of the main operation. Callers repeat it with the same key, see retry.ts. */
-    enrollOnce: (userId: string, body: EnrollmentCreate, key: string) =>
+    enrollOnce: (body: EnrollmentCreate, key: string) =>
       request<Enrollment>("/v1/enrollments", {
         method: "POST",
-        headers: { ...as(userId), "Content-Type": "application/json", "Idempotency-Key": key },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(8_000),
       }),
     /** Safe to repeat: cancelling a cancelled enrollment returns its state. */
-    cancel: (userId: string, id: string) =>
-      request<Enrollment>(enrollment(id, "cancel"), { method: "POST", headers: as(userId) }),
+    cancel: (id: string) => request<Enrollment>(enrollment(id, "cancel"), { method: "POST" }),
     /** Accepts the offer the user is looking at: a change made meanwhile gives 412. */
-    accept: (userId: string, e: Pick<Enrollment, "id" | "version">) =>
-      request<Enrollment>(enrollment(e.id, "accept"), {
-        method: "POST",
-        headers: { ...as(userId), "If-Match": `"${e.version}"` },
-      }),
+    accept: (e: Pick<Enrollment, "id" | "version">) =>
+      request<Enrollment>(enrollment(e.id, "accept"), { method: "POST", headers: { "If-Match": `"${e.version}"` } }),
     /** Every page of the list, following next_cursor until it is null. */
-    allEnrollments: async (userId: string, limit = 10) => {
+    allEnrollments: async (limit = 10) => {
       const items: Enrollment[] = [];
       let cursor: string | null = null;
       do {
         const query = new URLSearchParams({ limit: String(limit), ...(cursor ? { cursor } : {}) });
-        const page: Schemas["EnrollmentPage"] = await request(`/v1/enrollments?${query}`, { headers: as(userId) });
+        const page: Schemas["EnrollmentPage"] = await request(`/v1/enrollments?${query}`);
         items.push(...page.items);
         cursor = page.next_cursor;
       } while (cursor);
@@ -101,4 +113,4 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
   };
 }
 
-export const api = createClient(process.env.NEXT_PUBLIC_WEB_API_URL ?? "http://localhost:8080");
+export const api = createClient(API_URL);

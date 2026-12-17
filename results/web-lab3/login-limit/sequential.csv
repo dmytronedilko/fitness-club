@@ -1,0 +1,14 @@
+attempt,instance,password,status,type,retry_after
+1,app-a,неправильний,401,invalid-credentials,
+2,app-b,неправильний,401,invalid-credentials,
+3,app-a,неправильний,401,invalid-credentials,
+4,app-b,неправильний,401,invalid-credentials,
+5,app-a,неправильний,401,invalid-credentials,
+6,app-b,неправильний,429,too-many-login-attempts,300
+7,app-a,неправильний,429,too-many-login-attempts,300
+8,app-b,неправильний,429,too-many-login-attempts,300
+9,app-a,неправильний,429,too-many-login-attempts,300
+10,app-b,неправильний,429,too-many-login-attempts,300
+11,app-a,неправильний,429,too-many-login-attempts,300
+12,app-b,неправильний,429,too-many-login-attempts,300
+13,app-a,правильний,429,too-many-login-attempts,300

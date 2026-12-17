@@ -1,0 +1,28 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:09:15+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.1,
+      2.5,
+      3.1
+    ],
+    "other_running_containers": 0
+  },
+  "limit": 5,
+  "sequential": {
+    "checked": 5,
+    "refused": 7
+  },
+  "right_password_while_locked": 429,
+  "other_user_at_the_same_time": 200,
+  "burst": {
+    "requests": 100,
+    "answers": {
+      "401": 5,
+      "429": 95
+    }
+  },
+  "passed": true
+}

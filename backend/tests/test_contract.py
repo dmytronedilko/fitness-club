@@ -38,6 +38,10 @@ def test_the_same_fields_of_the_bodies():
         "Money",
         "Club",
         "ClassSummary",
+        "Credentials",
+        "SessionInfo",
+        "TokenInfo",
+        "Me",
     ):
         described = set(CONTRACT["components"]["schemas"][name]["properties"])
         assert described == set(getattr(schemas, name).model_fields), name
@@ -66,3 +70,4 @@ def test_roles_for_the_check_of_the_course():
     assert paths["/v1/enrollments/{id}"]["get"]["x-course"] == "object"
     assert paths["/v1/enrollments/{id}"]["patch"]["x-course"] == "update"
     assert paths["/v1/enrollments/{id}/cancel"]["post"]["x-course"] == "cancel"
+    assert paths["/v1/classes/{id}/close"]["post"]["x-course"] == "staff-action"

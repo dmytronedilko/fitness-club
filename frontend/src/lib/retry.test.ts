@@ -44,7 +44,7 @@ const created = () =>
 test("every attempt carries the same Idempotency-Key", async () => {
   const { client, keys } = scripted(["drop", problem(503, "database-timeout", 1), created()]);
   const { policy } = fakePolicy();
-  const result = await withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy);
+  const result = await withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy);
   assert.equal(result.id, "e1");
   assert.deepEqual(keys, ["key-12345678", "key-12345678", "key-12345678"]);
 });
@@ -69,7 +69,7 @@ test("attempts are limited, then the result is unknown", async () => {
   const { client, keys } = scripted(["drop"]);
   const { policy } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     (error: unknown) => error instanceof OutcomeUnknownError && error.attempts === 5,
   );
   assert.equal(keys.length, 5);
@@ -79,7 +79,7 @@ test("the total waiting time is limited", async () => {
   const { client, keys } = scripted([problem(503, "database-timeout", 9)]);
   const { policy, pauses } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     OutcomeUnknownError,
   );
   assert.equal(keys.length, 3);
@@ -90,7 +90,7 @@ test("a refusal by a domain rule is not retried", async () => {
   const { client, keys } = scripted([problem(409, "class-full")]);
   const { policy } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     (error: unknown) => error instanceof ApiError && error.slug === "class-full",
   );
   assert.equal(keys.length, 1);
@@ -99,7 +99,7 @@ test("a refusal by a domain rule is not retried", async () => {
 test("409 'key in progress' is retried until the stored answer arrives", async () => {
   const { client, keys } = scripted([problem(409, "idempotency-key-in-progress", 1), created()]);
   const { policy } = fakePolicy();
-  await withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy);
+  await withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy);
   assert.equal(keys.length, 2);
 });
 
@@ -107,7 +107,7 @@ test("only 429 answers mean nothing was done, so the result is not 'unknown'", a
   const { client } = scripted([problem(429, "too-many-requests", 1)]);
   const { policy } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     (error: unknown) => error instanceof ApiError && error.status === 429,
   );
 });
@@ -116,7 +116,7 @@ test("a 429 after a lost response leaves the result unknown", async () => {
   const { client } = scripted(["drop", problem(429, "too-many-requests", 1)]);
   const { policy } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     OutcomeUnknownError,
   );
 });
@@ -125,7 +125,7 @@ test("a 500 is not retried and is reported as an unknown result", async () => {
   const { client, keys } = scripted([problem(500, "internal-error")]);
   const { policy } = fakePolicy();
   await assert.rejects(
-    withRetry(() => client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), undefined, policy),
+    withRetry(() => client.enrollOnce({ class_id: "c1" }, "key-12345678"), undefined, policy),
     OutcomeUnknownError,
   );
   assert.equal(keys.length, 1);

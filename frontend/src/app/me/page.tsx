@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProblemView } from "@/components/problem";
-import { useUserId } from "@/components/user";
+import { LoginRequired, useSession } from "@/components/user";
 import { api, ApiError, type Enrollment } from "@/lib/client";
 import { formatMoment, formatMoney } from "@/lib/format";
 
@@ -25,7 +25,8 @@ function describe(e: Enrollment): string {
 }
 
 export default function MyEnrollmentsPage() {
-  const userId = useUserId();
+  const session = useSession();
+  const userId = session.state === "signed-in" ? session.me.id : null;
   const [loaded, setLoaded] = useState<{ userId: string; result: Enrollment[] | ApiError } | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<ApiError | null>(null);
@@ -46,8 +47,9 @@ export default function MyEnrollmentsPage() {
   }
 
   useEffect(() => {
+    if (!userId) return;
     let stale = false;
-    api.allEnrollments(userId).then(
+    api.allEnrollments().then(
       (items) => !stale && setLoaded({ userId, result: items }),
       (error: ApiError) => !stale && setLoaded({ userId, result: error }),
     );
@@ -56,7 +58,10 @@ export default function MyEnrollmentsPage() {
     };
   }, [userId, revision]);
 
-  const result = loaded?.userId === userId ? loaded.result : null;
+  const result = loaded && loaded.userId === userId ? loaded.result : null;
+
+  if (session.state === "anonymous") return <LoginRequired />;
+  if (session.state === "unreachable") return <ProblemView error={session.error} />;
 
   return (
     <>
@@ -95,12 +100,12 @@ export default function MyEnrollmentsPage() {
                   <td>{e.payment === "membership" ? "абонемент" : formatMoney(e.price)}</td>
                   <td className="row-actions">
                     {e.status === "offered" && (
-                      <button disabled={busy} onClick={() => void act(() => api.accept(userId, e))}>
+                      <button disabled={busy} onClick={() => void act(() => api.accept(e))}>
                         Прийняти
                       </button>
                     )}
                     {["waiting", "offered", "enrolled"].includes(e.status) && (
-                      <button disabled={busy} onClick={() => void act(() => api.cancel(userId, e.id))}>
+                      <button disabled={busy} onClick={() => void act(() => api.cancel(e.id))}>
                         Скасувати
                       </button>
                     )}

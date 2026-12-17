@@ -1,0 +1,4 @@
+origin,status,allow_origin,allow_credentials
+http://localhost:8081,200,http://localhost:8081,true
+http://localhost:8082,400,—,true
+http://evil.example,400,—,true

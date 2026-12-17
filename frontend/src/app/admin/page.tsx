@@ -2,12 +2,21 @@
 
 import { useEffect, useState } from "react";
 import { ProblemView } from "@/components/problem";
+import { StaffOnly } from "@/components/user";
 import { ApiError } from "@/lib/client";
 import { DEMO_CLUBS, ops, type ClubLoad } from "@/lib/ops";
 
 const REFRESH_MS = 2000;
 
 export default function AdminPage() {
+  return (
+    <StaffOnly>
+      <Admin />
+    </StaffOnly>
+  );
+}
+
+function Admin() {
   const [loads, setLoads] = useState<ClubLoad[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
 

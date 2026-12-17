@@ -230,10 +230,14 @@ async def offer_free_seats(conn: AsyncConnection, class_id: str) -> list[str]:
         offered.append(row["id"])
 
 
-async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str) -> None:
+async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_id: str) -> None:
     """Cancel an enrollment and pass the seat it held on. Cancelling again changes nothing (Д2.5)."""
     await lock_class(conn, class_id)
-    row = await (await conn.execute("SELECT status FROM enrollment WHERE id = %s", (enrollment_id,))).fetchone()
+    row = await (
+        await conn.execute("SELECT status FROM enrollment WHERE id = %s AND user_id = %s", (enrollment_id, user_id))
+    ).fetchone()
+    if row is None:
+        raise Problem(404, "enrollment-not-found", "Enrollment not found")
     status = rules.Status(row["status"])
     if status is rules.Status.CANCELLED:
         return
@@ -241,8 +245,9 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str) -> No
         raise Problem(409, "enrollment-not-active", "The enrollment is no longer active", f"Its status is {status}")
 
     await conn.execute(
-        "UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1 WHERE id = %s",
-        (enrollment_id,),
+        """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
+            WHERE id = %s AND user_id = %s""",
+        (enrollment_id, user_id),
     )
     if status is rules.Status.ENROLLED:
         await conn.execute("UPDATE gym_class SET enrolled = enrolled - 1 WHERE id = %s", (class_id,))
@@ -252,7 +257,9 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str) -> No
         await offer_free_seats(conn, class_id)
 
 
-async def accept(conn: AsyncConnection, enrollment_id: str, class_id: str, versions: list[int] | None) -> None:
+async def accept(
+    conn: AsyncConnection, enrollment_id: str, class_id: str, user_id: str, versions: list[int] | None
+) -> None:
     """Accept an offered seat. `versions` come from If-Match; None stands for `*`."""
     gym_class = await lock_class(conn, class_id)
     # the version, the state and the deadline are checked by the statement that writes (Д2.4)
@@ -261,12 +268,12 @@ async def accept(conn: AsyncConnection, enrollment_id: str, class_id: str, versi
             """UPDATE enrollment e
                   SET status = 'enrolled', offer_expires_at = NULL, version = e.version + 1
                  FROM gym_class c
-                WHERE c.id = e.class_id AND e.id = %(id)s
+                WHERE c.id = e.class_id AND e.id = %(id)s AND e.user_id = %(user)s
                   AND (%(versions)s::int[] IS NULL OR e.version = ANY (%(versions)s))
                   AND e.status = 'offered' AND e.offer_expires_at > clock_timestamp()
                   AND NOT c.cancelled AND c.starts_at > clock_timestamp()
                RETURNING e.id""",
-            {"id": enrollment_id, "versions": versions},
+            {"id": enrollment_id, "user": user_id, "versions": versions},
         )
     ).fetchone()
     if written is not None:
@@ -276,14 +283,46 @@ async def accept(conn: AsyncConnection, enrollment_id: str, class_id: str, versi
         return
 
     row = await (
-        await conn.execute("SELECT status, version FROM enrollment WHERE id = %s", (enrollment_id,))
+        await conn.execute(
+            "SELECT status, version FROM enrollment WHERE id = %s AND user_id = %s", (enrollment_id, user_id)
+        )
     ).fetchone()
+    if row is None:
+        raise Problem(404, "enrollment-not-found", "Enrollment not found")
     if versions is not None and row["version"] not in versions:
         raise stale()
     if row["status"] != rules.Status.OFFERED:
         raise Problem(409, "no-open-offer", "There is no offer to accept", f"The status is {row['status']}")
     await _check_open(conn, gym_class)
     raise Problem(409, "offer-expired", "The offer has expired", "An offered seat is held for 15 minutes")
+
+
+async def close_class(conn: AsyncConnection, class_id: str, trainer_id: str) -> None:
+    """The trainer cancels their class: every active enrollment is cancelled with it.
+
+    Closing a cancelled class again changes nothing. A class of another trainer is a 404, like a missing one.
+    """
+    gym_class = await (
+        await conn.execute(
+            "SELECT cancelled, starts_at FROM gym_class WHERE id = %s AND trainer_id = %s FOR UPDATE",
+            (class_id, trainer_id),
+        )
+    ).fetchone()
+    if gym_class is None:
+        raise _not_found()
+    if gym_class["cancelled"]:
+        return
+    if time_rules.has_started(await database_now(conn), gym_class["starts_at"]):
+        raise Problem(409, "class-started", "The class has already started")
+    await conn.execute(
+        """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
+            WHERE class_id = %s AND status IN ('waiting', 'offered', 'enrolled')""",
+        (class_id,),
+    )
+    await conn.execute(
+        "UPDATE gym_class SET cancelled = true, enrolled = 0, offered = 0 WHERE id = %s AND trainer_id = %s",
+        (class_id, trainer_id),
+    )
 
 
 def stale() -> Problem:

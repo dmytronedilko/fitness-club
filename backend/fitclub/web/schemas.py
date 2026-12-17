@@ -4,7 +4,7 @@ currency, moments are ISO 8601 in UTC (the client shows them in the zone of the 
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
 
 from ..domain.enrollment import OnFull, Payment, Status
 
@@ -86,6 +86,27 @@ class EnrollmentUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     note: Annotated[str | None, Field(max_length=200, pattern=r"^[^\x00]*$")]
+
+
+class Credentials(BaseModel):
+    login: Annotated[str, Field(max_length=256)]
+    password: Annotated[SecretStr, Field(max_length=1024)]
+
+
+class SessionInfo(BaseModel):
+    expires_at: Moment
+
+
+class TokenInfo(BaseModel):
+    access_token: str
+    token_type: str
+    expires_at: Moment
+
+
+class Me(BaseModel):
+    id: str
+    name: str
+    role: str
 
 
 def money(amount_minor: int, currency: str) -> Money:

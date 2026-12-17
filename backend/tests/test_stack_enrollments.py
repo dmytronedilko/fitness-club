@@ -4,7 +4,9 @@ Every test makes its own users and classes (ids start with `t-`) and removes the
 so the demo data stays as the seed left it.
 """
 
+import hashlib
 import os
+import secrets
 import uuid
 from datetime import UTC, date, datetime, timedelta
 
@@ -21,6 +23,14 @@ APP_B = os.environ.get("APP_B_URL", "http://localhost:8002")
 DB = os.environ.get("STACK_DATABASE_URL", "postgresql://app:app@localhost:5432/app")
 
 
+# user id -> token of a session made for the test, sent as the cookie of that user
+SESSIONS: dict[str, str] = {}
+
+
+def auth(user: str) -> dict[str, str]:
+    return {"Cookie": f"session={SESSIONS[user]}"}
+
+
 class Stand:
     def __init__(self) -> None:
         self.db = psycopg.connect(DB, autocommit=True)
@@ -31,9 +41,16 @@ class Stand:
         self.n += 1
         return f"{self.tag}-{kind}{self.n}"
 
-    def user(self, credits: int | None = 5, valid_until: date | None = None) -> str:
+    def user(
+        self, credits: int | None = 5, valid_until: date | None = None, role: str = "user", password_hash: str = "-"
+    ) -> str:
         user_id = self._id("u")
-        self.db.execute("INSERT INTO app_user VALUES (%s, %s, 'Test', '-', 'user')", (user_id, user_id))
+        self.db.execute("INSERT INTO app_user VALUES (%s, %s, 'Test', %s, %s)", (user_id, user_id, password_hash, role))
+        token = SESSIONS[user_id] = secrets.token_urlsafe(32)
+        self.db.execute(
+            "INSERT INTO session (token_hash, user_id, expires_at) VALUES (%s, %s, now() + interval '1 hour')",
+            (hashlib.sha256(token.encode()).hexdigest(), user_id),
+        )
         if credits is not None:
             until = valid_until or date.today() + timedelta(days=365)
             self.db.execute("INSERT INTO membership VALUES (%s, %s, %s)", (user_id, credits, until))
@@ -74,12 +91,12 @@ def stand():
 
 
 def enroll(user: str, class_id: str, base: str = WEB, **fields) -> httpx.Response:
-    headers = {"X-User-Id": user, "Idempotency-Key": str(uuid.uuid4())}
+    headers = {**auth(user), "Idempotency-Key": str(uuid.uuid4())}
     return httpx.post(f"{base}/v1/enrollments", json={"class_id": class_id, **fields}, headers=headers)
 
 
 def get(path: str, user: str, base: str = WEB, **params) -> httpx.Response:
-    return httpx.get(f"{base}{path}", params=params, headers={"X-User-Id": user})
+    return httpx.get(f"{base}{path}", params=params, headers=auth(user))
 
 
 def assert_problem(response: httpx.Response, status: int, slug: str) -> None:
@@ -219,7 +236,7 @@ def test_broken_json_is_a_400(stand):
     response = httpx.post(
         f"{WEB}/v1/enrollments",
         content=b'{"class_id": ',
-        headers={"X-User-Id": stand.user(), "Content-Type": "application/json"},
+        headers={**auth(stand.user()), "Content-Type": "application/json"},
     )
     assert_problem(response, 400, "malformed-json")
 
@@ -238,13 +255,13 @@ def test_broken_json_is_a_400(stand):
     ],
 )
 def test_wrong_data_is_a_422(stand, body):
-    response = httpx.post(f"{WEB}/v1/enrollments", json=body, headers={"X-User-Id": stand.user()})
+    response = httpx.post(f"{WEB}/v1/enrollments", json=body, headers=auth(stand.user()))
     assert_problem(response, 422, "invalid-request")
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-User-Id": "nobody-here"}, {"X-User-Id": "a b"}])
-def test_an_unknown_user_is_a_401(headers):
-    assert_problem(httpx.get(f"{WEB}/v1/enrollments", headers=headers), 401, "unknown-user")
+@pytest.mark.parametrize("headers", [{}, {"X-User-Id": "u-visitor1"}, {"Cookie": "session=made-up"}])
+def test_without_a_valid_session_the_answer_is_401(headers):
+    assert_problem(httpx.get(f"{WEB}/v1/enrollments", headers=headers), 401, "unauthenticated")
 
 
 # --- О1.2 the database refuses invalid rows by itself
@@ -376,7 +393,7 @@ def test_cors_allows_the_client_origin_only():
         headers = {
             "Origin": origin,
             "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type,x-user-id",
+            "Access-Control-Request-Headers": "content-type,idempotency-key,if-match",
         }
         return httpx.options(f"{WEB}/v1/enrollments", headers=headers)
 

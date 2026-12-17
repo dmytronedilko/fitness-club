@@ -1,0 +1,16 @@
+caller,request,expected,status,type,database_changed
+анонім,прочитати запис,401,401,unauthenticated,False
+інший відвідувач,прочитати чужий запис,404,404,enrollment-not-found,False
+інший відвідувач,прочитати вигаданий id,404,404,enrollment-not-found,False
+інший відвідувач,змінити чужу нотатку,404,404,enrollment-not-found,False
+інший відвідувач,скасувати чужий запис,404,404,enrollment-not-found,False
+інший відвідувач,прийняти чужу пропозицію,404,404,enrollment-not-found,False
+тренер,прочитати запис відвідувача,404,404,enrollment-not-found,False
+власник,прочитати свій запис,200,200,,False
+власник,змінити стан через PATCH,422,422,invalid-request,False
+власник,змінити власника через PATCH,422,422,invalid-request,False
+власник,змінити версію через PATCH,422,422,invalid-request,False
+анонім,скасувати тренування,401,401,unauthenticated,False
+власник,скасувати тренування,403,403,staff-only,False
+інший відвідувач,скасувати тренування,403,403,staff-only,False
+тренер,скасувати своє тренування,200,200,,True

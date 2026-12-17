@@ -1,23 +1,32 @@
 openapi: 3.1.0
 info:
   title: FitClub — Web API
-  version: 0.3.0
+  version: 0.4.0
   description: |
     API відвідувача й тренера, доступний через nginx (`app-a`, `app-b`).
     Помилки — Problem Details (RFC 9457, `application/problem+json`).
     Ідентифікатори — рядки. Гроші — цілі копійки з валютою. Моменти — ISO 8601 в UTC; клієнт
     показує їх у часовій зоні клубу (`club.tz`).
     Клієнт має ігнорувати невідомі поля відповіді.
+
+    Доступ: браузер надсилає cookie сесії з `POST /v1/auth/login`, клієнт без cookie —
+    `Authorization: Bearer` з JWT від `POST /v1/auth/token`. Змінювальні запити зі стороннього
+    походження (`Origin`) або стороннього сайту (`Sec-Fetch-Site`) відхиляються з 403
+    `cross-origin-request` до виконання будь-якої дії.
   license:
     name: MIT
     identifier: MIT
 servers:
   - url: http://localhost:8080
-security: []
+security:
+  - cookieAuth: []
+  - bearerAuth: []
 
 tags:
   - name: service
     description: Службові маршрути, однакові для всіх тем курсу
+  - name: auth
+    description: Вхід, вихід і поточний користувач
   - name: classes
     description: Розклад групових тренувань
   - name: enrollments
@@ -73,6 +82,184 @@ paths:
         "502":
           $ref: "#/components/responses/BadGateway"
 
+  /v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Вхід; сесія в cookie
+      description: |
+        Створює сесію на сервері й повертає її непрозорий токен у cookie `session`
+        (`HttpOnly`, `SameSite=Lax`). Сесія діє для обох екземплярів і закінчується через 8 годин
+        або після виходу. Після п'яти невдалих спроб для одного логіна за 5 хвилин — 429.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+            examples:
+              user:
+                value: {login: visitor1, password: visitor-pass}
+              second-user:
+                value: {login: visitor2, password: visitor-pass}
+              staff:
+                value: {login: trainer1, password: trainer-pass}
+      responses:
+        "200":
+          description: Вхід виконано
+          headers:
+            Set-Cookie:
+              description: Cookie сесії
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/InvalidCredentials"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyLoginAttempts"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/auth/token:
+    post:
+      tags: [auth]
+      operationId: issueToken
+      summary: JWT для клієнта без cookie
+      description: |
+        Та сама перевірка пароля й той самий ліміт спроб, що у входу. Токен діє 15 хвилин;
+        `POST /v1/auth/logout` із цим токеном відкликає його на обох екземплярах.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+            examples:
+              user:
+                value: {login: visitor1, password: visitor-pass}
+      responses:
+        "200":
+          description: Токен
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TokenInfo"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/InvalidCredentials"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyLoginAttempts"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Вихід
+      description: Знищує сесію з cookie або відкликає JWT із заголовка `Authorization`.
+      responses:
+        "204":
+          description: Вихід виконано
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/auth/oidc/login:
+    get:
+      tags: [auth]
+      operationId: oidcLogin
+      summary: Почати вхід через OpenID Connect (Keycloak, профіль `extras`)
+      security: []
+      responses:
+        "302":
+          description: Перенаправлення до провайдера з `state`, `nonce` і PKCE
+          headers:
+            Location:
+              description: Сторінка входу провайдера
+              schema:
+                type: string
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/auth/oidc/callback:
+    get:
+      tags: [auth]
+      operationId: oidcCallback
+      summary: Повернення від провайдера; створює сесію й веде в клієнт
+      security: []
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "303":
+          description: Вхід виконано, cookie сесії встановлено
+          headers:
+            Location:
+              description: Адреса клієнта
+              schema:
+                type: string
+        "400":
+          description: |
+            `oidc-login-rejected`: цей браузер не починав такий вхід, вхід уже використано або
+            токени провайдера не пройшли перевірку
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "`no-role`: обліковий запис провайдера не має ролі `user` чи `staff`"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: Поточна особа й роль
+      responses:
+        "200":
+          description: Поточний користувач
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+
   /v1/classes:
     get:
       tags: [classes]
@@ -120,6 +307,40 @@ paths:
                     cancelled: false
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/classes/{id}/close:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+        example: class-stretching
+    post:
+      tags: [classes]
+      operationId: closeClass
+      summary: Скасувати тренування (лише його тренер)
+      description: |
+        Функція персоналу. Ролі `user` — 403. Тренування іншого тренера — 404, як і відсутнє.
+        В одній транзакції тренування стає скасованим, а всі його активні записи, черга та
+        пропозиції — `cancelled`. Повторний виклик нічого не змінює.
+      x-course: staff-action
+      responses:
+        "200":
+          description: Скасоване тренування
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymClass"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          $ref: "#/components/responses/Exhausted"
   /v1/enrollments:
     get:
       tags: [enrollments]
@@ -129,8 +350,6 @@ paths:
         Порядок — за парою `(created_at, id)` за спаданням. Курсор непрозорий: передавайте
         `next_cursor` попередньої сторінки без змін. `next_cursor: null` — сторінка остання.
       x-course: list
-      security:
-        - userId: []
       parameters:
         - name: cursor
           in: query
@@ -167,7 +386,7 @@ paths:
         після фіксації. Якщо місця немає, за `on_full: reject` (типово) відповідь — 409
         `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
         Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
-        `membership-not-usable`. Власника визначає `X-User-Id`; поле власника в тілі — 422.
+        `membership-not-usable`. Власник — користувач сесії або токена; поле власника в тілі — 422.
 
         `Idempotency-Key` обов'язковий (немає — 400). Ключ, відбиток тіла й відповідь зберігаються в
         транзакції предметної зміни на 24 години. Повтор із тим самим тілом повертає збережену
@@ -175,8 +394,6 @@ paths:
         тілом — 422 `idempotency-key-reused`; поки перший запит виконується — 409
         `idempotency-key-in-progress` з `Retry-After`.
       x-course: main
-      security:
-        - userId: []
       parameters:
         - name: Idempotency-Key
           in: header
@@ -275,6 +492,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -293,8 +512,6 @@ paths:
       operationId: getEnrollment
       summary: Один мій запис (чужий — 404)
       x-course: object
-      security:
-        - userId: []
       responses:
         "200":
           description: Запис
@@ -320,8 +537,6 @@ paths:
         Версію перевіряє та сама інструкція `UPDATE`, що записує зміну. Поля власника, стану й
         версії — 422.
       x-course: update
-      security:
-        - userId: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       requestBody:
@@ -353,6 +568,8 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
         "412":
@@ -377,8 +594,6 @@ paths:
         скасування повертає вже зафіксований стан і нічого не звільняє. Прострочену пропозицію
         скасувати не можна — 409 `enrollment-not-active`.
       x-course: cancel
-      security:
-        - userId: []
       responses:
         "200":
           description: Стан запису після скасування
@@ -391,6 +606,8 @@ paths:
                 $ref: "#/components/schemas/Enrollment"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -410,8 +627,6 @@ paths:
         Потребує `If-Match`. Версія, стан `offered` і строк пропозиції перевіряються тією самою
         інструкцією `UPDATE`, що переводить запис у `enrolled`. 409: `no-open-offer`,
         `offer-expired`, `class-started`, `class-cancelled`.
-      security:
-        - userId: []
       parameters:
         - $ref: "#/components/parameters/IfMatch"
       responses:
@@ -426,6 +641,8 @@ paths:
                 $ref: "#/components/schemas/Enrollment"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -441,13 +658,16 @@ paths:
 
 components:
   securitySchemes:
-    userId:
+    cookieAuth:
       type: apiKey
-      in: header
-      name: X-User-Id
-      description: |
-        Ідентифікатор заздалегідь створеного користувача. Діє до ЛР3, де його замінить вхід.
-        Демокористувачі: `u-visitor1`, `u-visitor2`.
+      in: cookie
+      name: session
+      description: Непрозорий токен сесії з `POST /v1/auth/login`
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT з `POST /v1/auth/token`
   parameters:
     IfMatch:
       name: If-Match
@@ -661,6 +881,47 @@ components:
         note:
           type: [string, "null"]
           maxLength: 200
+    Credentials:
+      type: object
+      required: [login, password]
+      properties:
+        login:
+          type: string
+          maxLength: 256
+        password:
+          type: string
+          format: password
+          maxLength: 1024
+    SessionInfo:
+      type: object
+      required: [expires_at]
+      properties:
+        expires_at:
+          type: string
+          format: date-time
+    TokenInfo:
+      type: object
+      required: [access_token, token_type, expires_at]
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          enum: [Bearer]
+        expires_at:
+          type: string
+          format: date-time
+    Me:
+      type: object
+      required: [id, name, role]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [user, staff]
     Health:
       type: object
       required: [status]
@@ -684,19 +945,75 @@ components:
                 status: 400
                 instance: /v1/enrollments
     Unauthorized:
-      description: Немає `X-User-Id` або такого користувача
+      description: Немає дійсної сесії або токена
+      headers:
+        WWW-Authenticate:
+          description: "`Bearer`"
+          schema:
+            type: string
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/Problem"
           examples:
-            unknown-user:
+            unauthenticated:
               value:
-                type: https://fitclub.example/problems/unknown-user
-                title: Unknown user
+                type: https://fitclub.example/problems/unauthenticated
+                title: Authentication required
                 status: 401
-                detail: Send X-User-Id with the id of an existing user
+                detail: Log in first
                 instance: /v1/enrollments
+    InvalidCredentials:
+      description: Неправильний логін або пароль (відповідь однакова для обох випадків)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            invalid-credentials:
+              value:
+                type: https://fitclub.example/problems/invalid-credentials
+                title: Wrong login or password
+                status: 401
+    Forbidden:
+      description: Роль не дозволяє дію (`staff-only`) або запит зі стороннього сайту (`cross-origin-request`)
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            staff-only:
+              value:
+                type: https://fitclub.example/problems/staff-only
+                title: This action is for staff
+                status: 403
+    CrossOrigin:
+      description: Змінювальний запит зі стороннього походження або сайту, відхилений до виконання
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            cross-origin-request:
+              value:
+                type: https://fitclub.example/problems/cross-origin-request
+                title: Requests from other sites may not change state
+                status: 403
+    TooManyLoginAttempts:
+      description: Забагато невдалих спроб входу; лічильник спільний для екземплярів
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+          examples:
+            too-many-login-attempts:
+              value:
+                type: https://fitclub.example/problems/too-many-login-attempts
+                title: Too many failed login attempts
+                status: 429
     NotFound:
       description: Ресурсу немає (або він чужий)
       content:

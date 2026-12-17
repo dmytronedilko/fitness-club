@@ -6,3 +6,6 @@
       #/paths/~1v1~1enrollments~1{id}/patch/requestBody/content/application~1json/examples/forbidden/value
     - >-
       #/paths/~1v1~1enrollments~1{id}/patch/requestBody/content/application~1json/examples/forbidden/value/status
+  operation-2xx-response:
+    - '#/paths/~1v1~1auth~1oidc~1login/get/responses'
+    - '#/paths/~1v1~1auth~1oidc~1callback/get/responses'

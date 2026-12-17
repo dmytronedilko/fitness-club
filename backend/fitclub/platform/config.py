@@ -48,6 +48,18 @@ IDEMPOTENCY_TTL_S = _int("IDEMPOTENCY_TTL_S", 86400)
 MAINTENANCE_PERIOD_S = _float("MAINTENANCE_PERIOD_S", 15.0)  # expired keys and expired offers
 RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 120)  # changing requests per user; 0 turns the limit off
 
+# Web API: login and access (lab 3).
+SESSION_TTL_S = _int("SESSION_TTL_S", 8 * 3600)
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "off") == "on"  # on behind TLS; the local stand is plain HTTP
+JWT_SECRET = os.environ.get("JWT_SECRET", "dev-only-jwt-secret-change-me-32b")
+JWT_TTL_S = _int("JWT_TTL_S", 900)
+LOGIN_MAX_FAILURES = _int("LOGIN_MAX_FAILURES", 5)  # failures per login; 0 turns the limit off
+LOGIN_MAX_FAILURES_PER_IP = _int("LOGIN_MAX_FAILURES_PER_IP", 30)
+LOGIN_WINDOW_S = _int("LOGIN_WINDOW_S", 300)
+OIDC_CLIENT_ID = os.environ.get("OIDC_CLIENT_ID", "web-client")
+OIDC_CLIENT_SECRET = os.environ.get("OIDC_CLIENT_SECRET", "web-client-secret")
+OIDC_REDIRECT_URI = os.environ.get("OIDC_REDIRECT_URI", "http://localhost:8080/v1/auth/oidc/callback")
+
 # Experiment modes.
 INVARIANT_MODE = os.environ.get("INVARIANT_MODE", "protected")  # protected | conditional | unprotected
 JWT_REVOCATION = os.environ.get("JWT_REVOCATION", "on") == "on"

@@ -27,7 +27,7 @@ test("the list is read page by page until next_cursor is null", async () => {
     asked.push(cursor);
     return json(pages[cursor]);
   });
-  const items = await client.allEnrollments("u1", 2);
+  const items = await client.allEnrollments(2);
   assert.deepEqual(
     items.map((e) => e.id),
     ["e3", "e2", "e1", "e0"],
@@ -43,7 +43,7 @@ test("Problem Details become an ApiError with the type and the request id", asyn
       "application/problem+json",
     ),
   );
-  await assert.rejects(client.enrollOnce("u1", { class_id: "c1" }, "key-12345678"), (error: unknown) => {
+  await assert.rejects(client.enrollOnce({ class_id: "c1" }, "key-12345678"), (error: unknown) => {
     assert.ok(error instanceof ApiError);
     assert.deepEqual(
       [error.status, error.slug, error.title, error.detail, error.requestId],
@@ -76,4 +76,29 @@ test("a moment is shown in the zone of the club, on both sides of a DST change",
   assert.match(formatMoment("2026-10-24T15:00:00Z", "Europe/Kyiv"), /24\.10\.2026.*18:00/);
   assert.match(formatMoment("2026-10-25T16:00:00Z", "Europe/Kyiv"), /25\.10\.2026.*18:00/);
   assert.match(formatMoment("2026-12-31T22:30:00Z", "Europe/Kyiv"), /01\.01\.2027.*00:30/);
+});
+
+test("every request lets the browser attach the session cookie and none carries a user id", async () => {
+  const sent: RequestInit[] = [];
+  const client = createClient("http://api", async (_, init) => {
+    sent.push(init ?? {});
+    return json({ items: [], next_cursor: null });
+  });
+  await client.classes();
+  await client.allEnrollments();
+  await client.enrollOnce({ class_id: "c1" }, "key-12345678");
+  await client.cancel("e1");
+  await client.accept({ id: "e1", version: 2 });
+  await client.closeClass("c1");
+  assert.equal(sent.length, 6);
+  for (const init of sent) {
+    assert.equal(init.credentials, "include");
+    assert.equal(new Headers(init.headers).has("x-user-id"), false);
+    assert.equal(new Headers(init.headers).has("authorization"), false);
+  }
+});
+
+test("logging out accepts an answer without a body", async () => {
+  const client = createClient("http://api", async () => new Response(null, { status: 204 }));
+  await client.logout();
 });

@@ -14,6 +14,12 @@ export const DEMO_CLUBS = [
   { id: "club-saltivka", name: "FitClub Салтівка" },
 ];
 
+/** Passes of the seed data, chosen on the kiosk instead of a card reader. */
+export const DEMO_MEMBERS = [
+  { id: "u-visitor1", name: "Олена Коваль" },
+  { id: "u-visitor2", name: "Андрій Мельник" },
+];
+
 const REASONS: Record<string, string> = {
   "unknown-member": "абонемент не знайдено",
   "no-visits-left": "на абонементі не лишилося відвідувань",

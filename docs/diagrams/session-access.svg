@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 600" width="980" height="600" font-family="Helvetica, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#334155"/></marker></defs>
+<rect x="18" y="12" width="164" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8"/>
+<text x="100" y="33" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">Браузер</text>
+<text x="100" y="50" text-anchor="middle" font-size="11" fill="#64748b">:8081</text>
+<line x1="100" y1="60" x2="100" y2="584" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<rect x="228" y="12" width="164" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8"/>
+<text x="310" y="33" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">nginx</text>
+<text x="310" y="50" text-anchor="middle" font-size="11" fill="#64748b">:8080</text>
+<line x1="310" y1="60" x2="310" y2="584" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<rect x="438" y="12" width="164" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8"/>
+<text x="520" y="41" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">app-a</text>
+<line x1="520" y1="60" x2="520" y2="584" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<rect x="618" y="12" width="164" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8"/>
+<text x="700" y="41" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">app-b</text>
+<line x1="700" y1="60" x2="700" y2="584" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<rect x="808" y="12" width="164" height="48" rx="8" fill="#f1f5f9" stroke="#94a3b8"/>
+<text x="890" y="41" text-anchor="middle" font-size="14" font-weight="600" fill="#0f172a">PostgreSQL</text>
+<line x1="890" y1="60" x2="890" y2="584" stroke="#cbd5e1" stroke-dasharray="4 4"/>
+<line x1="100" y1="100" x2="310" y2="100" stroke="#334155"/>
+<path d="M310,100 L300,95 L300,105 z" fill="#334155"/>
+<text x="205.0" y="93" text-anchor="middle" font-size="12" fill="#0f172a">POST /v1/auth/login</text>
+<line x1="310" y1="128" x2="520" y2="128" stroke="#334155"/>
+<path d="M520,128 L510,123 L510,133 z" fill="#334155"/>
+<text x="415.0" y="121" text-anchor="middle" font-size="12" fill="#0f172a">логін і пароль</text>
+<rect x="425.0" y="142" width="190" height="46" rx="7" fill="#f8fafc" stroke="#94a3b8"/>
+<text x="520" y="163" text-anchor="middle" font-size="12" fill="#0f172a">ліміт спроб (Redis),</text>
+<text x="520" y="179" text-anchor="middle" font-size="12" fill="#0f172a">перевірка argon2</text>
+<line x1="520" y1="214" x2="890" y2="214" stroke="#334155"/>
+<path d="M890,214 L880,209 L880,219 z" fill="#334155"/>
+<text x="705.0" y="207" text-anchor="middle" font-size="12" fill="#0f172a">INSERT session (SHA-256 токена)</text>
+<line x1="520" y1="250" x2="100" y2="250" stroke="#334155" stroke-dasharray="6 4"/>
+<path d="M100,250 L110,245 L110,255 z" fill="#334155"/>
+<text x="310.0" y="243" text-anchor="middle" font-size="12" fill="#0f172a">200, Set-Cookie: session=…; HttpOnly; SameSite=Lax</text>
+<line x1="100" y1="310" x2="310" y2="310" stroke="#334155"/>
+<path d="M310,310 L300,305 L300,315 z" fill="#334155"/>
+<text x="205.0" y="303" text-anchor="middle" font-size="12" fill="#0f172a">POST /v1/enrollments/{id}/cancel + cookie</text>
+<line x1="310" y1="340" x2="700" y2="340" stroke="#334155"/>
+<path d="M700,340 L690,335 L690,345 z" fill="#334155"/>
+<text x="505.0" y="333" text-anchor="middle" font-size="12" fill="#0f172a">той самий запит, інший екземпляр</text>
+<rect x="590.0" y="354" width="220" height="46" rx="7" fill="#fef3c7" stroke="#d97706"/>
+<text x="700" y="375" text-anchor="middle" font-size="12" fill="#0f172a">Origin і Sec-Fetch-Site:</text>
+<text x="700" y="391" text-anchor="middle" font-size="12" fill="#0f172a">чужий сайт → 403, далі нічого</text>
+<line x1="700" y1="428" x2="890" y2="428" stroke="#334155"/>
+<path d="M890,428 L880,423 L880,433 z" fill="#334155"/>
+<text x="795.0" y="421" text-anchor="middle" font-size="12" fill="#0f172a">чия сесія?</text>
+<line x1="890" y1="458" x2="700" y2="458" stroke="#334155" stroke-dasharray="6 4"/>
+<path d="M700,458 L710,453 L710,463 z" fill="#334155"/>
+<text x="795.0" y="451" text-anchor="middle" font-size="12" fill="#0f172a">user_id, роль</text>
+<rect x="590.0" y="472" width="220" height="62" rx="7" fill="#dcfce7" stroke="#16a34a"/>
+<text x="700" y="493" text-anchor="middle" font-size="12" fill="#0f172a">зміна з умовою</text>
+<text x="700" y="509" text-anchor="middle" font-size="12" fill="#0f172a">WHERE user_id = власник</text>
+<text x="700" y="525" text-anchor="middle" font-size="12" fill="#0f172a">чужий запис → 404</text>
+<line x1="700" y1="566" x2="100" y2="566" stroke="#334155" stroke-dasharray="6 4"/>
+<path d="M100,566 L110,561 L110,571 z" fill="#334155"/>
+<text x="400.0" y="559" text-anchor="middle" font-size="12" fill="#0f172a">200, запис скасовано</text>
+</svg>

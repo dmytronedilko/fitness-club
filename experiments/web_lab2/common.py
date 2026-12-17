@@ -5,6 +5,8 @@ the end. An experiment that changes settings recreates app-a and app-b and puts 
 """
 
 import asyncio
+import hashlib
+import secrets
 import sys
 import time
 import uuid
@@ -21,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from dpc_lab1.common import environment, percentile, sh, write_csv, write_json  # noqa: E402
 
 __all__ = [
-    "APP_A", "APP_B", "DB", "REPO", "Data", "environment", "experiment", "percentile", "restart",
+    "APP_A", "APP_B", "DB", "REPO", "Data", "auth", "environment", "experiment", "percentile", "restart",
     "send_all", "sh", "wait_ready", "write_csv", "write_json",
 ]  # fmt: skip
 
@@ -29,6 +31,14 @@ REPO = Path(__file__).resolve().parents[2]
 RESULTS = REPO / "results" / "web-lab2"
 APP_A, APP_B = "http://localhost:8001", "http://localhost:8002"
 DB = "postgresql://app:app@localhost:5432/app"
+
+# user id -> token of the session made for that user (since lab 3 the API accepts nothing else)
+SESSIONS: dict[str, str] = {}
+
+
+def auth(user: str) -> dict[str, str]:
+    return {"Cookie": f"session={SESSIONS[user]}"}
+
 
 DEFAULTS = {"INVARIANT_MODE": "protected", "STATEMENT_TIMEOUT_MS": "2000", "RACE_WINDOW_MS": "20", "POOL_MIN": "1"}
 
@@ -68,6 +78,11 @@ class Data:
         ids = [f"{self.tag}-u{self.n}-{i}" for i in range(count)]
         with self.db.cursor() as cur:
             cur.executemany("INSERT INTO app_user VALUES (%s, %s, 'Дослід', '-', 'user')", [(i, i) for i in ids])
+            SESSIONS.update({i: secrets.token_urlsafe(32) for i in ids})
+            cur.executemany(
+                "INSERT INTO session (token_hash, user_id, expires_at) VALUES (%s, %s, now() + interval '6 hours')",
+                [(hashlib.sha256(SESSIONS[i].encode()).hexdigest(), i) for i in ids],
+            )
             cur.executemany(
                 "INSERT INTO membership VALUES (%s, 10, %s)", [(i, datetime.now(UTC).date() + timedelta(365)) for i in ids]
             )
@@ -131,7 +146,7 @@ def send_all(
             async def worker() -> None:
                 for url, user, headers, body in pending:
                     started = time.perf_counter()
-                    response = await client.post(url, headers={"X-User-Id": user, **headers}, json=body)
+                    response = await client.post(url, headers={**auth(user), **headers}, json=body)
                     elapsed = (time.perf_counter() - started) * 1000
                     content = response.json()
                     results.append(

@@ -12,9 +12,9 @@
 черзі на 15 хвилин. Вхід через турнікет списує відвідування клубу й оновлює заповненість залу.
 Адміністратор бачить прогнози, звіти та потокову панель.
 
-Поточний стан: **етап 3 (надійність запису)**, Web ЛР2. Працюють розклад, запис або черга очікування,
-скасування з пропозицією місця першому в черзі, прийняття пропозиції, список своїх записів, вхід і вихід через
-турнікет, заповненість залів. Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
+Поточний стан: **етап 4 (акаунти й доступ)**, Web ЛР3. Працюють вхід відвідувача й тренера, розклад, запис або черга
+очікування, скасування з пропозицією місця першому в черзі, прийняття пропозиції, скасування тренування тренером,
+вхід і вихід через турнікет, заповненість залів. Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
 
 **Головна операція** — `POST /v1/enrollments`: в одній транзакції перевіряє тренування, займає місце й
 створює запис; якщо місця немає, ставить у чергу (`on_full: waitlist`) або відповідає 409. Запит має заголовок
@@ -114,19 +114,23 @@ curl -i http://localhost:8000/health
 cd frontend && pnpm install && pnpm dev
 ```
 
-До ЛР3 входу немає: демокористувача вибирають у шапці клієнта, а запити до API надсилають із заголовком
-`X-User-Id` (`u-visitor1` або `u-visitor2`):
+Клієнт відкривайте саме як `http://localhost:8081`: сервер приймає зміни лише з цього походження. Увійти можна під
+`visitor1`, `visitor2` (відвідувачі) або `trainer1` (тренер). Паролі демокористувачів — у коментарі на початку
+[migrations/003_seed_demo.sql](migrations/003_seed_demo.sql) і в прикладах `POST /v1/auth/login` у контракті.
+
+З термінала — увійти, зберегти cookie сесії й записатися:
 
 ```bash
-curl -i http://localhost:8080/v1/enrollments -H 'X-User-Id: u-visitor1'
+curl -c /tmp/fitclub.cookies http://localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"login": "visitor1", "password": "visitor-pass"}'
 ```
 
 ```bash
-curl -i http://localhost:8080/v1/enrollments -H 'X-User-Id: u-visitor1' -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"class_id": "class-yoga"}'
+curl -i -b /tmp/fitclub.cookies http://localhost:8080/v1/enrollments -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' -d '{"class_id": "class-yoga"}'
 ```
 
 Параметри Web API (типові значення в `.env.example`): `POOL_SIZE` 10, `POOL_TIMEOUT_S` 2, `STATEMENT_TIMEOUT_MS` 2000,
-`REQUEST_BUDGET_S` 5, `RATE_LIMIT_PER_MIN` 120, `IDEMPOTENCY_TTL_S` 86400, `INVARIANT_MODE` `protected`.
+`REQUEST_BUDGET_S` 5, `RATE_LIMIT_PER_MIN` 120, `IDEMPOTENCY_TTL_S` 86400, `INVARIANT_MODE` `protected`,
+`SESSION_TTL_S` 28800, `JWT_TTL_S` 900, `JWT_REVOCATION` `on`, `LOGIN_MAX_FAILURES` 5, `LOGIN_WINDOW_S` 300.
 
 Повернути демодані до початкового стану (видаляє томи цього проєкту):
 
@@ -242,6 +246,43 @@ curl -s http://localhost:8000/v1/entries/demo-1 -H 'Authorization: Bearer dev-to
 Очікування з'єднання обмежене 2 с, одна інструкція — 2 с, увесь запит — 5 с. Вичерпання будь-якої межі — 503
 з `Retry-After: 1`.
 
+### Web ЛР3. Вхід і доступ
+
+| Пункт | Де реалізовано | Як перевірити |
+|---|---|---|
+| О3.1 вхід, вихід, строк дії | `backend/fitclub/web/auth.py`, `sessions.py`, `identity.py`, `migrations/007_web_auth.sql` | `make verify-stack`; дослід `web-lab3/access` |
+| О3.2 чужі об'єкти, функція персоналу | `backend/fitclub/web/enrollments.py`, `seats.py`, `classes.py` | `make verify-stack`; дослід `web-lab3/access` |
+| О3.3 CORS і CSRF | `backend/fitclub/web/csrf.py`, `app.py`, `tools/evil-origin/` | `make test`, `make verify-stack`; дослід `web-lab3/csrf`; вручну, див. нижче |
+| О3.4 сценарії в клієнті | `frontend/src/app/{login,staff,access}/`, `frontend/src/components/user.tsx` | `make frontend`; вручну на :8081 |
+| Д3.1 відкликання JWT | `backend/fitclub/web/tokens.py` | `make verify-stack`; дослід `web-lab3/jwt-revocation` |
+| Д3.2 OpenID Connect | `backend/fitclub/web/oidc.py`, `deploy/keycloak/` | дослід `web-lab3/oidc` |
+| Д3.3 ліміт спроб входу | `backend/fitclub/web/login_limit.py` | `make verify-stack`; дослід `web-lab3/login-limit` |
+
+![Вхід на одному екземплярі та захищена зміна на іншому](docs/diagrams/session-access.svg)
+
+**Як влаштований доступ.** Браузер отримує випадковий токен у cookie `session` (`HttpOnly`, `SameSite=Lax`), у базі
+лежить лише його SHA-256. Сесію знають обидва екземпляри, вихід видаляє її для обох. Клієнт без cookie бере JWT на
+15 хвилин у `POST /v1/auth/token`; вихід записує ідентифікатор токена в таблицю відкликаних. Роль читається з бази на
+кожному запиті, власник — умова SQL-запиту.
+
+**Показати захист від стороннього сайту (О3.3).** Увійдіть у клієнт, подайте сторінку «чужого сайту»:
+
+```bash
+python3 -m http.server 8082 --bind 127.0.0.1 --directory tools/evil-origin
+```
+
+Відкрийте `http://localhost:8082/?url=http://localhost:8080/v1/enrollments/<id вашого запису>/cancel` і натисніть
+«HTML-форма»: у рамці буде 403 `cross-origin-request`, запис лишиться активним. Кнопку `fetch` браузер зупинить ще на preflight.
+
+**Вхід через Keycloak (Д3.2).** Keycloak входить у профіль `extras` і піднімається окремо; тестові користувачі — у
+[deploy/keycloak/realm-project.json](deploy/keycloak/realm-project.json):
+
+```bash
+docker compose --profile core --profile extras up -d keycloak
+```
+
+Далі — «Увійти через Keycloak» на сторінці `http://localhost:8081/login`.
+
 ### DPC ЛР1. Сервіс із чергою та модель виконання
 
 | Пункт | Де реалізовано | Як перевірити |
@@ -268,7 +309,7 @@ make verify
 `docker compose config`) + `verify-stack` (стенд `core` і smoke-тести на ньому; потрібен працюючий Docker).
 | Дослід | Команда | Що видно |
 |---|---|---|
-| Головна операція, помилки, список (ЛР1) | `uv run --project backend python results/web-lab1/session.py` на піднятому `core` | справжні запити й відповіді; записаний прогін — [results/web-lab1/session.txt](results/web-lab1/session.txt) |
+| Головна операція, помилки, список (ЛР1) | записано на етапі 1, до появи входу (коміт `d73fba3`, заголовок `X-User-Id`) | справжні запити й відповіді — [results/web-lab1/session.txt](results/web-lab1/session.txt) |
 
 Досліди Web ЛР2 запускаються на піднятому `core`: `uv run --project backend python experiments/run_all.py <назва>`.
 Вони працюють з тимчасовими користувачами й тренуваннями (префікс `x-`) і видаляють їх; параметри та числа —
@@ -289,6 +330,18 @@ make verify
 
 Графіки для звіту: `uv run --no-project --python 3.14 --with matplotlib python experiments/web_lab2/plots.py`.
 
+Досліди Web ЛР3 запускаються так само; виміри — у `results/web-lab3/<дослід>/`.
+
+| Дослід | Режим і дані | Очікування | Результат |
+|---|---|---|---|
+| `web-lab3/access`, О3.1, О3.2 | анонім, власник, інший відвідувач, тренер; 15 запитів і 8 кроків життя сесії | чужий об'єкт — 404, не та роль — 403, відмова нічого не змінює | усі відповіді очікувані, жодна відмова не змінила базу |
+| `web-lab3/csrf`, О3.3 | запис із дійсним cookie, 10 поєднань `Origin` і `Sec-Fetch-Site` | проходять лише наш клієнт і клієнт без браузера | 2 × 201, 8 × 403 без жодного рядка в базі |
+| `web-lab3/jwt-revocation`, Д3.1 | токен на 30 с, вихід на 5-й секунді, опитування обох екземплярів щосекунди | без відкликання токен живе до 30 с, із ним — до 5 с | без відкликання 50 успішних запитів після виходу, із ним 0 |
+| `web-lab3/login-limit`, Д3.3 | 12 хибних паролів поспіль через два екземпляри; 100 хибних одночасно | перевірено буде лише 5 | 5 × 401 і 7 × 429; у залпі 5 × 401 і 95 × 429 |
+| `web-lab3/oidc`, Д3.2 | справжній Keycloak 26.8.1, користувачі `user1` і `staff1` | сесія з правильною роллю; чуже або повторне повернення — 400 | 10 перевірок із 10 |
+
+Графік для звіту: `uv run --no-project --python 3.14 --with matplotlib python experiments/web_lab3/plots.py`.
+
 Досліди DPC ЛР1 запускаються на піднятому `core`. Кожен сам перезапускає `compute` з потрібними параметрами,
 створює тестові зали й абонементи з префіксом `x-`, наприкінці видаляє їх і повертає типові параметри. Числа,
 параметри та умови запуску записуються в `results/dpc-lab1/<дослід>/`.
@@ -304,7 +357,7 @@ make verify
 Числа отримано 2026-12-17 на Apple Silicon (10 ядер), Docker 29.8.2 (VM 10 CPU / 7,7 ГіБ), без інших запущених
 контейнерів. Досліди з затримками чутливі до стороннього навантаження на машину: запускайте їх, коли вона вільна.
 
-Усі досліди обох робіт поспіль (близько 35 хвилин): `make experiments`. Графіки DPC ЛР1:
+Усі досліди готових робіт поспіль (близько 40 хвилин): `make experiments`. Графіки DPC ЛР1:
 
 ```bash
 uv run --no-project --python 3.14 --with matplotlib python experiments/dpc_lab1/plots.py
@@ -331,7 +384,6 @@ docker compose --profile core exec app-a rm -f /faults/after_commit_before_respo
 
 Межі гарантій після ЛР1:
 
-- `X-User-Id` не є автентифікацією: будь-хто може назватися будь-яким користувачем. Вхід з'являється в ЛР3.
 - Списання заняття з абонемента — етап 7.
 
 Межі гарантій після Web ЛР2:
@@ -347,6 +399,17 @@ docker compose --profile core exec app-a rm -f /faults/after_commit_before_respo
   наступний у черзі отримує місце із затримкою до 15 с; прийняти прострочену пропозицію не можна й до цього.
 - Досліди проведено на одному PostgreSQL; відмова самої бази посеред коміту окремо не відтворювалася.
 
+Межі гарантій після Web ЛР3:
+
+- Стенд працює по HTTP, тому cookie без прапорця `Secure` (`COOKIE_SECURE=off`). Поза локальною машиною потрібні TLS,
+  `COOKIE_SECURE=on` і власні `JWT_SECRET` та `OIDC_CLIENT_SECRET`: типові значення відкриті.
+- Ліміт спроб рахується за логіном, тож сторонній може навмисно заблокувати чужий логін на 5 хвилин. Лічильник за
+  адресою довіряє `X-Forwarded-For` від nginx; на прямих портах 8001 і 8002 цей заголовок можна підробити.
+- Без Redis вхід за паролем відповідає 503. Уже відкриті сесії продовжують працювати.
+- Зміна пароля й «вийти на всіх пристроях» не реалізовані. JWT відкликається по одному.
+- Вихід після входу через Keycloak завершує сесію FitClub, але не сесію в самому Keycloak.
+- Скасування тренування поки не сповіщає записаних: подія й сповіщення з'являються на етапах 7 і 8.
+
 Межі гарантій після DPC ЛР1:
 
 - Черга живе в пам'яті процесу `compute`. За SIGTERM прийняті запити дообробляються; після аварійного завершення
@@ -357,7 +420,7 @@ docker compose --profile core exec app-a rm -f /faults/after_commit_before_respo
 - Захист ресурсу — блокування рядка залу в PostgreSQL. Дослід `race` показує його на одному процесі з 16 виконавцями
   та не охоплює відмов бази.
 - Ключа ідемпотентності ще немає (Д3.3): повторний `entry_id` отримує 409.
-- Маршрути клієнта `/api/ops/*` до ЛР3 не питають, хто звертається: кожен, хто дістався :8081, може подати прохід.
+- Маршрути клієнта `/api/ops/*` з ЛР3 доступні лише ролі `staff`. Сам DPC API на :8000 захищений лише спільним токеном.
 
 ## 9. Внесок учасників
 

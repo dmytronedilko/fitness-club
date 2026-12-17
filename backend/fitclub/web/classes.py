@@ -1,4 +1,4 @@
-"""The schedule of group classes. Public: it does not depend on who asks."""
+"""The schedule of group classes, public, and the staff action: a trainer cancels their class."""
 
 from typing import Any
 
@@ -7,8 +7,9 @@ from fastapi import APIRouter
 from ..domain.enrollment import Seats
 from ..platform import db
 from ..platform.problems import Problem
-from . import schemas
+from . import schemas, seats
 from .budget import BudgetRoute
+from .identity import StaffMember
 
 router = APIRouter(prefix="/v1/classes", route_class=BudgetRoute)
 
@@ -63,4 +64,15 @@ async def get_class(class_id: str) -> schemas.GymClass:
             row = await (await conn.execute(_SELECT + " WHERE c.id = %s", (class_id,))).fetchone()
     if row is None:
         raise Problem(404, "class-not-found", "Class not found")
+    return _to_class(row)
+
+
+@router.post("/{class_id}/close")
+async def close_class(class_id: str, staff: StaffMember) -> schemas.GymClass:
+    if "\x00" in class_id:
+        raise Problem(404, "class-not-found", "Class not found")
+    async with db.connection() as conn:
+        async with conn.transaction():
+            await seats.close_class(conn, class_id, staff.id)
+            row = await (await conn.execute(_SELECT + " WHERE c.id = %s", (class_id,))).fetchone()
     return _to_class(row)

@@ -1,0 +1,11 @@
+step,expected,got
+user1: повернення від Keycloak,303,303
+user1: куди веде,http://localhost:8081/,http://localhost:8081/
+user1: GET /v1/me через app-b,200 user,200 user
+та сама адреса повернення вдруге,400 oidc-login-rejected,400 oidc-login-rejected
+user1: вихід,204,204
+user1: GET /v1/me після виходу,401,401
+staff1: GET /v1/me,200 staff,200 staff
+адреса повернення в іншому браузері,400 oidc-login-rejected,400 oidc-login-rejected
+"справжній state, вигаданий code",400 oidc-login-rejected,400 oidc-login-rejected
+користувачі провайдера в базі,"staff=1, user=1","staff=1, user=1"

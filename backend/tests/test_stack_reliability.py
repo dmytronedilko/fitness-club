@@ -12,7 +12,7 @@ import httpx
 import psycopg
 import pytest
 from psycopg.rows import dict_row
-from test_stack_enrollments import APP_A, APP_B, DB, WEB, Stand, assert_problem, enroll, failing_insert, get
+from test_stack_enrollments import APP_A, APP_B, DB, WEB, Stand, assert_problem, auth, enroll, failing_insert, get
 
 from fitclub.platform import idempotency
 from fitclub.web import seats
@@ -28,21 +28,21 @@ def stand():
 
 
 def post(user: str, key: str | None, body: dict, base: str = WEB) -> httpx.Response:
-    headers = {"X-User-Id": user} | ({"Idempotency-Key": key} if key is not None else {})
+    headers = auth(user) | ({"Idempotency-Key": key} if key is not None else {})
     return httpx.post(f"{base}/v1/enrollments", json=body, headers=headers, timeout=15)
 
 
 def cancel(user: str, enrollment_id: str, base: str = WEB) -> httpx.Response:
-    return httpx.post(f"{base}/v1/enrollments/{enrollment_id}/cancel", headers={"X-User-Id": user}, timeout=15)
+    return httpx.post(f"{base}/v1/enrollments/{enrollment_id}/cancel", headers=auth(user), timeout=15)
 
 
 def accept(user: str, enrollment_id: str, if_match: str | None, base: str = WEB) -> httpx.Response:
-    headers = {"X-User-Id": user} | ({"If-Match": if_match} if if_match is not None else {})
+    headers = auth(user) | ({"If-Match": if_match} if if_match is not None else {})
     return httpx.post(f"{base}/v1/enrollments/{enrollment_id}/accept", headers=headers, timeout=15)
 
 
 def patch(user: str, enrollment_id: str, if_match: str | None, body: dict) -> httpx.Response:
-    headers = {"X-User-Id": user} | ({"If-Match": if_match} if if_match is not None else {})
+    headers = auth(user) | ({"If-Match": if_match} if if_match is not None else {})
     return httpx.patch(f"{WEB}/v1/enrollments/{enrollment_id}", json=body, headers=headers, timeout=15)
 
 
@@ -372,7 +372,7 @@ def test_somebody_elses_enrollment_cannot_be_patched(stand):
 
 def test_the_limit_of_changing_requests_is_shared_by_both_instances(stand):
     user = stand.user()
-    with httpx.Client(headers={"X-User-Id": user}, timeout=15) as client:
+    with httpx.Client(headers=auth(user), timeout=15) as client:
         codes = [client.post(f"{(APP_A, APP_B)[n % 2]}/v1/enrollments/nothing/cancel").status_code for n in range(120)]
         assert codes == [404] * 120
         for base in (APP_A, APP_B):

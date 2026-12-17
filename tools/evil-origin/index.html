@@ -8,6 +8,8 @@
      answer, and a changing request must be refused (403) BEFORE the action.
   2. "form" - a classic HTML form POST: no preflight, the browser sends cookies with it
      (SameSite permitting). Your server must refuse it by Origin / Sec-Fetch-Site.
+  The address can be given in the query, e.g. to try to cancel an enrollment of the logged-in user:
+    http://localhost:8082/?url=http://localhost:8080/v1/enrollments/<id>/cancel
   Check in the database that nothing changed (docker compose exec postgres psql -U app).
 -->
 <html lang="uk">
@@ -65,8 +67,8 @@
             <option>DELETE</option>
         </select>
     </label>
-    <label>Адреса <input id="url" value="http://localhost:8080/v1/holds"></label>
-    <label>Тіло JSON <textarea id="body">{"book_id": "b01", "branch_id": "central"}</textarea></label>
+    <label>Адреса <input id="url" value="http://localhost:8080/v1/enrollments"></label>
+    <label>Тіло JSON <textarea id="body">{"class_id": "class-yoga"}</textarea></label>
     <button id="fetch">fetch з credentials</button>
     <button id="form">HTML-форма (без preflight)</button>
 
@@ -80,6 +82,8 @@
 
     <script>
         const $ = (id) => document.getElementById(id);
+        const given = new URLSearchParams(location.search).get("url");
+        if (given) $("url").value = given;
 
         $("fetch").onclick = async () => {
             try {

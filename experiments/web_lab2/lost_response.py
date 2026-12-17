@@ -9,7 +9,7 @@ import time
 import uuid
 
 import httpx
-from common import APP_A, APP_B, environment, experiment, sh, wait_ready, write_csv, write_json
+from common import APP_A, APP_B, auth, environment, experiment, sh, wait_ready, write_csv, write_json
 
 RUNS = 5
 
@@ -23,7 +23,7 @@ def main() -> int:
             since = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - 1))
             sh("docker", "compose", "--profile", "core", "exec", "-T", "app-a",
                "touch", "/faults/after_commit_before_response")  # fmt: skip
-            headers = {"X-User-Id": user, "Idempotency-Key": str(uuid.uuid4())}
+            headers = {**auth(user), "Idempotency-Key": str(uuid.uuid4())}
             body = {"class_id": class_id}
             try:
                 first = httpx.post(f"{APP_A}/v1/enrollments", headers=headers, json=body, timeout=15)

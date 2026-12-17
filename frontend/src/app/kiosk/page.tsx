@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { ProblemView } from "@/components/problem";
-import { DEMO_USERS } from "@/components/user";
+import { StaffOnly } from "@/components/user";
 import { ApiError } from "@/lib/client";
-import { DEMO_CLUBS, describe, ops, type Direction, type Entry } from "@/lib/ops";
+import { DEMO_CLUBS, DEMO_MEMBERS, describe, ops, type Direction, type Entry } from "@/lib/ops";
 
 const TONE: Record<Entry["state"], string> = {
   queued: "pending",
@@ -15,8 +15,16 @@ const TONE: Record<Entry["state"], string> = {
 };
 
 export default function KioskPage() {
+  return (
+    <StaffOnly>
+      <Kiosk />
+    </StaffOnly>
+  );
+}
+
+function Kiosk() {
   const [clubId, setClubId] = useState(DEMO_CLUBS[0].id);
-  const [memberId, setMemberId] = useState(DEMO_USERS[0].id);
+  const [memberId, setMemberId] = useState(DEMO_MEMBERS[0].id);
   const [busy, setBusy] = useState(false);
   const [entry, setEntry] = useState<Entry | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -52,7 +60,7 @@ export default function KioskPage() {
         <label>
           <span className="muted">Абонемент (замість зчитувача картки)</span>
           <select value={memberId} disabled={busy} onChange={(event) => setMemberId(event.target.value)}>
-            {DEMO_USERS.map((user) => (
+            {DEMO_MEMBERS.map((user) => (
               <option key={user.id} value={user.id}>
                 {user.name}
               </option>

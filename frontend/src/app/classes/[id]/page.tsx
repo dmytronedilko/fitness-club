@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import { ProblemView } from "@/components/problem";
-import { useUserId } from "@/components/user";
+import { LoginRequired, useSession } from "@/components/user";
 import { api, ApiError, type Enrollment, type EnrollmentCreate, type GymClass } from "@/lib/client";
 import { formatMoment, formatMoney } from "@/lib/format";
 import { OutcomeUnknownError, withRetry } from "@/lib/retry";
 
 export default function ClassPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
-  const userId = useUserId();
+  const session = useSession();
+  const userId = session.state === "signed-in" ? session.me.id : null;
   const [gymClass, setGymClass] = useState<GymClass | null>(null);
   const [loadError, setLoadError] = useState<ApiError | null>(null);
   const [payment, setPayment] = useState<"membership" | "single">("membership");
@@ -30,6 +31,7 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
 
   function submit(onFull: EnrollmentCreate["on_full"]) {
     // a new click is a new operation and gets a new key
+    if (!userId) return;
     pending.current = { userId, key: crypto.randomUUID(), body: { class_id: id, payment, on_full: onFull } };
     void send();
   }
@@ -41,7 +43,7 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
     setOutcome(null);
     setAttempt(1);
     try {
-      const result = await withRetry(() => api.enrollOnce(operation.userId, operation.body, operation.key), setAttempt);
+      const result = await withRetry(() => api.enrollOnce(operation.body, operation.key), setAttempt);
       pending.current = null;
       setOutcome({ userId: operation.userId, result });
     } catch (error) {
@@ -58,7 +60,7 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
   if (loadError && !gymClass) return <ProblemView error={loadError} />;
   if (!gymClass) return <p className="muted">Завантаження…</p>;
 
-  const result = outcome?.userId === userId ? outcome.result : null;
+  const result = outcome && outcome.userId === userId ? outcome.result : null;
   const full = gymClass.free_seats === 0;
   // until the unknown result is settled, a new click would risk a second operation
   const unknown = result instanceof OutcomeUnknownError;
@@ -84,7 +86,8 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
         </dd>
       </dl>
 
-      <fieldset disabled={busy}>
+      {session.state === "anonymous" && <LoginRequired />}
+      <fieldset disabled={busy} hidden={!userId}>
         <legend>Оплата</legend>
         <label>
           <input type="radio" name="payment" checked={payment === "membership"} onChange={() => setPayment("membership")} />
@@ -96,7 +99,8 @@ export default function ClassPage({ params }: { params: Promise<{ id: string }> 
         </label>
       </fieldset>
 
-      <p className="actions">
+      {gymClass.cancelled && <p className="muted">Тренування скасовано.</p>}
+      <p className="actions" hidden={!userId}>
         <button disabled={busy || unknown || gymClass.cancelled} onClick={() => submit("reject")}>
           Записатися
         </button>
