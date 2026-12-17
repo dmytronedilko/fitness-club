@@ -1,10 +1,13 @@
 asyncapi: 3.0.0
 info:
   title: FitClub — теми Kafka
-  version: 0.1.0
+  version: 1.0.0
   description: |
-    Теми спільного брокера. Повідомлення кожної теми описуються разом з етапом, який починає
-    їх публікувати (PLAN.md, етапи 7–10).
+    Теми спільного брокера та повідомлення в них. Події Web-частини мають формат CloudEvents 1.0
+    (структурний режим, JSON): `id` події стабільний, повторна публікація й повторне оброблення з
+    карантину його не змінюють; ключ повідомлення — ідентифікатор сутності (`subject`), тому події
+    однієї сутності йдуть однією партицією по порядку. Доставка — щонайменше один раз: споживач
+    відкидає дублі за парою «обробник, id події» (таблиця `processed_messages`).
   license:
     name: MIT
 defaultContentType: application/json
@@ -13,21 +16,367 @@ servers:
   compose:
     host: broker:9092
     protocol: kafka
-    description: Kafka зі стенда Docker Compose
+    description: Kafka зі стенда Docker Compose (з хоста — localhost:9094)
 
 channels:
   domainEvents:
     address: domain-events
-    description: Доменні події Web-частини (запис, пропозиція місця, списання заняття, скасування тренування)
+    description: Доменні події Web-частини. Пишуть їх лише через outbox (`publisher`); читає `worker`
+    messages:
+      enrollmentCreated:
+        $ref: "#/components/messages/EnrollmentCreated"
+      seatOffered:
+        $ref: "#/components/messages/SeatOffered"
+      visitRequested:
+        $ref: "#/components/messages/VisitRequested"
+      visitCharged:
+        $ref: "#/components/messages/VisitCharged"
+      classCancelled:
+        $ref: "#/components/messages/ClassCancelled"
   domainEventsDlq:
     address: domain-events.dlq
-    description: Карантин подій, які worker не зміг обробити
+    description: Карантин подій, які worker не зміг обробити за N спроб; тіло містить подію як є й причину
+    messages:
+      eventQuarantined:
+        $ref: "#/components/messages/EventQuarantined"
   notifications:
     address: notifications
-    description: Сповіщення користувачам для шлюзів WebSocket
+    description: |
+      Сповіщення користувачам для шлюзів WebSocket (етап 8). Ключ — ідентифікатор користувача,
+      щоб сповіщення одного користувача йшли по порядку. Рядок сповіщення спершу потрапляє в
+      таблицю `notifications`; у тему його переносить `router`.
+    messages:
+      notification:
+        $ref: "#/components/messages/Notification"
   seatEvents:
     address: seat-events
-    description: Інтеграція частин — seat.released (Web → DPC) і seat.assigned (DPC → Web)
+    description: Інтеграція частин — `seat.released` (Web → DPC) і `seat.assigned` (DPC → Web). Ключ — `class_id`
+    messages:
+      seatReleased:
+        $ref: "#/components/messages/SeatReleased"
+      seatAssigned:
+        $ref: "#/components/messages/SeatAssigned"
   entries:
     address: entries
-    description: Входи та виходи через турнікет для потокової задачі
+    description: Входи та виходи через турнікет для потокової задачі DPC; ключ — `club_id`
+    messages:
+      entryPassed:
+        $ref: "#/components/messages/EntryPassed"
+
+operations:
+  publishDomainEvents:
+    action: send
+    channel:
+      $ref: "#/channels/domainEvents"
+    summary: Публікує `publisher` із таблиці `outbox` (Web)
+  consumeDomainEvents:
+    action: receive
+    channel:
+      $ref: "#/channels/domainEvents"
+    summary: Читає `worker` у групі `worker`; підтвердження після фіксації транзакції
+  quarantine:
+    action: send
+    channel:
+      $ref: "#/channels/domainEventsDlq"
+    summary: Подію, що вичерпала спроби, `worker` кладе в таблицю `quarantine` і тему
+  publishNotifications:
+    action: send
+    channel:
+      $ref: "#/channels/notifications"
+    summary: Сповіщення для шлюзів (етап 8)
+  publishSeatReleased:
+    action: send
+    channel:
+      $ref: "#/channels/seatEvents"
+    messages:
+      - $ref: "#/channels/seatEvents/messages/seatReleased"
+    summary: Web повідомляє, що місце звільнилося
+  publishSeatAssigned:
+    action: send
+    channel:
+      $ref: "#/channels/seatEvents"
+    messages:
+      - $ref: "#/channels/seatEvents/messages/seatAssigned"
+    summary: DPC призначає звільнене місце першому в черзі (етап 9)
+  publishEntries:
+    action: send
+    channel:
+      $ref: "#/channels/entries"
+    summary: DPC публікує подію після списання відвідування (етап 8)
+
+components:
+  messages:
+    EnrollmentCreated:
+      name: enrollment.created
+      title: Запис створено
+      summary: Новий запис у стані `enrolled` або `waiting`
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: enrollment.created
+              data:
+                $ref: "#/components/schemas/EnrollmentCreatedData"
+    SeatOffered:
+      name: seat.offered
+      title: Місце запропоновано
+      summary: Першому в черзі запропоновано місце на 15 хвилин
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: seat.offered
+              data:
+                $ref: "#/components/schemas/SeatOfferedData"
+    VisitRequested:
+      name: visit.requested
+      title: Запитано списання заняття
+      summary: Запис про операцію створено, worker має викликати систему абонементів
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: visit.requested
+              data:
+                $ref: "#/components/schemas/VisitRequestedData"
+    VisitCharged:
+      name: visit.charged
+      title: Заняття списано
+      summary: Система абонементів списала заняття, лічильник у базі зменшено (одна транзакція)
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: visit.charged
+              data:
+                $ref: "#/components/schemas/VisitChargedData"
+    ClassCancelled:
+      name: class.cancelled
+      title: Тренування скасовано
+      summary: Тренування скасовано персоналом, усі активні записи скасовано
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: class.cancelled
+              data:
+                $ref: "#/components/schemas/ClassCancelledData"
+    SeatReleased:
+      name: seat.released
+      title: Місце звільнилося
+      summary: Запис, що тримав місце, скасовано або пропозиція минула
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: seat.released
+              data:
+                $ref: "#/components/schemas/SeatReleasedData"
+    SeatAssigned:
+      name: seat.assigned
+      title: Місце призначено
+      summary: Координатор DPC призначив звільнене місце запису з голови черги; Web застосовує призначення один раз за `assignment_id`
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: seat.assigned
+              data:
+                $ref: "#/components/schemas/SeatAssignedData"
+    EventQuarantined:
+      name: event.quarantined
+      title: Подію відправлено в карантин
+      summary: Подія не оброблена за N спроб; `id` повідомлення дорівнює id події
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: event.quarantined
+              data:
+                $ref: "#/components/schemas/QuarantinedData"
+    Notification:
+      name: notification
+      title: Сповіщення користувачу
+      summary: Одне сповіщення для одного користувача
+      payload:
+        $ref: "#/components/schemas/NotificationBody"
+    EntryPassed:
+      name: entry.passed
+      title: Прохід через турнікет
+      summary: Вхід або вихід, зафіксований після списання відвідування
+      payload:
+        $ref: "#/components/schemas/EntryEvent"
+
+  schemas:
+    KafkaHeaders:
+      type: object
+      description: Заголовки повідомлення Kafka, які додає publisher
+      properties:
+        ce_id:
+          type: string
+          description: Той самий `id`, що в тілі
+        ce_type:
+          type: string
+        traceparent:
+          type: string
+          description: Контекст траси W3C; за ним worker продовжує трасу запиту (Д4.3)
+    CloudEvent:
+      type: object
+      description: CloudEvents 1.0, структурний режим
+      required: [specversion, id, source, type, subject, time, datacontenttype, entityversion, data]
+      properties:
+        specversion:
+          const: "1.0"
+        id:
+          type: string
+          format: uuid
+          description: Стабільний; повторна публікація й повтор з карантину його зберігають
+        source:
+          type: string
+          const: /fitclub/web
+        type:
+          type: string
+        subject:
+          type: string
+          description: Ідентифікатор сутності; це й ключ повідомлення
+        time:
+          type: string
+          format: date-time
+        datacontenttype:
+          const: application/json
+        entityversion:
+          type: integer
+          minimum: 1
+          description: Версія сутності після зміни (розширення CloudEvents)
+        traceparent:
+          type: string
+          description: Трасування W3C запиту, що спричинив зміну (необов'язково, лише з OTEL_ENABLED=on)
+        data:
+          type: object
+    EnrollmentCreatedData:
+      type: object
+      required: [enrollment_id, class_id, user_id, status]
+      properties:
+        enrollment_id: {type: string}
+        class_id: {type: string}
+        user_id: {type: string}
+        status: {type: string, enum: [enrolled, waiting]}
+    SeatOfferedData:
+      type: object
+      required: [enrollment_id, class_id, user_id, offer_expires_at]
+      properties:
+        enrollment_id: {type: string}
+        class_id: {type: string}
+        user_id: {type: string}
+        offer_expires_at: {type: string, format: date-time}
+    VisitRequestedData:
+      type: object
+      required: [operation_id, enrollment_id, class_id, user_id]
+      properties:
+        operation_id: {type: string, description: Він же ключ ідемпотентності для системи абонементів}
+        enrollment_id: {type: string}
+        class_id: {type: string}
+        user_id: {type: string}
+    VisitChargedData:
+      type: object
+      required: [operation_id, enrollment_id, user_id, effect_id, class_credits_left]
+      properties:
+        operation_id: {type: string}
+        enrollment_id: {type: string}
+        user_id: {type: string}
+        effect_id: {type: string}
+        class_credits_left: {type: integer, minimum: 0}
+    ClassCancelledData:
+      type: object
+      required: [class_id, trainer_id, affected]
+      properties:
+        class_id: {type: string}
+        trainer_id: {type: string}
+        affected:
+          type: array
+          items:
+            type: object
+            required: [id, user_id]
+            properties:
+              id: {type: string, description: Ідентифікатор скасованого запису}
+              user_id: {type: string}
+    SeatReleasedData:
+      type: object
+      required: [enrollment_id, class_id, user_id, reason]
+      properties:
+        enrollment_id: {type: string}
+        class_id: {type: string}
+        user_id: {type: string}
+        reason: {type: string, enum: [cancelled, expired]}
+    SeatAssignedData:
+      type: object
+      required: [assignment_id, class_id, enrollment_id, generation]
+      properties:
+        assignment_id: {type: string, description: Web застосовує призначення один раз за цим значенням}
+        class_id: {type: string}
+        enrollment_id: {type: string}
+        generation: {type: integer, minimum: 1, description: Покоління координатора-лідера (fencing)}
+    QuarantinedData:
+      type: object
+      required: [event, reason, attempts]
+      properties:
+        event:
+          type: object
+          description: Подія як вона прийшла, з її `id`
+        reason:
+          type: string
+        attempts:
+          type: integer
+          minimum: 1
+    NotificationBody:
+      type: object
+      required: [id, user_id, kind, payload, created_at]
+      properties:
+        id: {type: integer, description: Порядок у стрічці користувача}
+        user_id: {type: string}
+        kind:
+          type: string
+          enum: [enrollment.confirmed, seat.offered, class.cancelled, visit.charged, visit.failed]
+        payload: {type: object}
+        created_at: {type: string, format: date-time}
+    EntryEvent:
+      type: object
+      required: [event_id, club_id, direction, member_id, at]
+      properties:
+        event_id: {type: string, description: Для дедуплікації в потоці}
+        club_id: {type: string}
+        direction: {type: string, enum: [in, out]}
+        member_id: {type: string}
+        at: {type: string, format: date-time, description: Час події; за ним рахуються вікна}

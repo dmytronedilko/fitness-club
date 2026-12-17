@@ -1,0 +1,4 @@
+time,event_id,attempt,reason
+2026-12-17T23:24:09.915+00:00,cb618ed5-9cce-4bbc-b79b-570aae025183,1,Unavailable: HTTP 503
+2026-12-17T23:24:11.926+00:00,cb618ed5-9cce-4bbc-b79b-570aae025183,2,Unavailable: HTTP 503
+2026-12-17T23:24:13.935+00:00,cb618ed5-9cce-4bbc-b79b-570aae025183,3,Unavailable: HTTP 503

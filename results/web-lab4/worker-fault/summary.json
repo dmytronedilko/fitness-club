@@ -1,0 +1,19 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T23:21:30+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.1,
+      2.6,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "trials": 9,
+  "fault": "after_external_before_commit",
+  "succeeded": 5,
+  "rejected": 4,
+  "max_external_effects_per_operation": 1,
+  "passed": true
+}

@@ -1,0 +1,41 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T23:25:56+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      3.0,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "trace_id": "67b6da3513cbf62fa947c333b3e42290",
+  "traceparent_in_outbox": "00-67b6da3513cbf62fa947c333b3e42290-305a70be0fe538a8-03",
+  "spans": 25,
+  "services": [
+    "app-b",
+    "publisher",
+    "worker"
+  ],
+  "span_names": [
+    "app-b: INSERT",
+    "app-b: POST /v1/enrollments/{enrollment_id}/visits",
+    "app-b: POST /v1/enrollments/{enrollment_id}/visits http send",
+    "app-b: SELECT",
+    "app-b: UPDATE",
+    "publisher: outbox.publish",
+    "worker: INSERT",
+    "worker: SELECT",
+    "worker: UPDATE",
+    "worker: external.charge",
+    "worker: worker.visit.requested"
+  ],
+  "parent_of": {
+    "outbox.publish": "app-b: POST /v1/enrollments/{enrollment_id}/visits",
+    "worker.visit.requested": "publisher: outbox.publish",
+    "external.charge": "worker: worker.visit.requested"
+  },
+  "jaeger_url": "http://localhost:16686/trace/67b6da3513cbf62fa947c333b3e42290",
+  "passed": true
+}

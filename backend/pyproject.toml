@@ -19,7 +19,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["ruff>=0.17.1", "pytest>=9", "pyyaml>=6"]
+dev = [
+    "ruff>=0.17.1",
+    "pytest>=9",
+    "pyyaml>=6",
+    "jsonschema>=4.26.0",
+]
 # Installed in the Docker image; not needed for lint and unit tests on the host.
 ray = [
     "ray[default]==2.59.0",

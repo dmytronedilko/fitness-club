@@ -1,0 +1,53 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T23:23:57+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.8,
+      2.8,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "attempts_limit": 3,
+  "pause_s": 2,
+  "short": {
+    "case": "short outage, 3 s",
+    "outage_s": 3,
+    "failed_attempts": 2,
+    "pauses_between_attempts_s": [
+      2.01
+    ],
+    "quarantined": 0,
+    "final_state": "succeeded",
+    "external_effects": 1,
+    "credits_taken": 1,
+    "seconds_to_final": 7.32
+  },
+  "long": {
+    "case": "long outage, 60 s",
+    "outage_s": 60,
+    "failed_attempts": 3,
+    "pauses_between_attempts_s": [
+      2.01,
+      2.01
+    ],
+    "state_after_attempts": "failed",
+    "reason_of_operation": "external-unavailable",
+    "quarantine_reason": "Unavailable: HTTP 503",
+    "quarantine_attempts": 3,
+    "seconds_to_quarantine": 4.71,
+    "messages_in_dlq_topic": 1,
+    "dlq_carries_original_id": true,
+    "external_effects_before_replay": 0,
+    "replayed_marked": true,
+    "replayed_event_ids": true,
+    "final_state_after_replay": "succeeded",
+    "external_effects_after_replay": 1,
+    "credits_taken": 1,
+    "visit_charged_notifications": 1,
+    "marks": 1
+  },
+  "passed": true
+}

@@ -76,6 +76,11 @@ class Stand:
     def close(self) -> None:
         like = self.tag + "-%"
         self.db.execute("DELETE FROM idempotency_key WHERE user_id LIKE %s", (like,))
+        self.db.execute("DELETE FROM notifications WHERE user_id LIKE %s", (like,))
+        self.db.execute("DELETE FROM operations WHERE user_id LIKE %s", (like,))
+        self.db.execute(
+            "DELETE FROM outbox WHERE entity_id LIKE %s OR envelope #>> '{data,user_id}' LIKE %s", (like, like)
+        )
         self.db.execute("DELETE FROM enrollment WHERE user_id LIKE %s", (like,))
         self.db.execute("DELETE FROM gym_class WHERE id LIKE %s", (like,))
         self.db.execute("DELETE FROM membership WHERE member_id LIKE %s", (like,))

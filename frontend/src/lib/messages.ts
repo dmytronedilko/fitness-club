@@ -20,6 +20,9 @@ const MESSAGES: Record<string, string> = {
   "version-mismatch": "Запис щойно змінився. Перевірте його стан і повторіть.",
   "no-open-offer": "Зараз немає пропозиції, яку можна прийняти.",
   "offer-expired": "Час на прийняття пропозиції минув.",
+  "visit-already-charged": "Для цього запису списання вже виконується або виконане.",
+  "not-a-membership-enrollment": "Цей запис оплачено як разове заняття, списувати з абонемента не потрібно.",
+  "operation-not-found": "Такої операції немає.",
   "queue-full": "Біля турнікета черга. Спробуйте трохи пізніше.",
   "shutting-down": "Турнікет перезапускається. Спробуйте за кілька секунд.",
   "duplicate-entry": "Цей прохід уже прийнято.",
@@ -35,6 +38,17 @@ const MESSAGES: Record<string, string> = {
   network: "Немає зв'язку із сервером. Перевірте, чи запущений стенд.",
   "not-a-problem": "Сервер тимчасово недоступний. Спробуйте пізніше.",
 };
+
+/** Why a long operation failed: the reason the worker wrote down. */
+const REASONS: Record<string, string> = {
+  "абонемент вичерпано": "Система абонементів відмовила: абонемент вичерпано.",
+  "external-unavailable": "Система абонементів недоступна. Заняття не списано, спробуйте пізніше.",
+  "no-class-credits-left": "Заняття на абонементі закінчилися, поки операція виконувалась.",
+};
+
+export function reasonFor(reason: string | null): string {
+  return (reason && REASONS[reason]) || "Заняття не списано.";
+}
 
 export function messageFor(slug: string): string {
   return MESSAGES[slug] ?? "Не вдалося виконати запит.";

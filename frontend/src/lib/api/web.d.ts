@@ -314,6 +314,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/enrollments/{id}/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Списати заняття з абонемента (довга операція)
+         * @description Запис про намір і подія `visit.requested` потрапляють у базу однією транзакцією, відповідь 202
+         *     надходить до виклику зовнішньої системи. Фонова задача викликає симулятор «система абонементів»
+         *     з ключем, що дорівнює ідентифікатору операції; стан читають за адресою з `Location`, не частіше
+         *     за `Retry-After`. Повтор із тим самим `Idempotency-Key` повертає ту саму операцію. Для запису
+         *     може бути одне успішне або поточне списання; після `failed` можна почати нове.
+         */
+        post: operations["chargeVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/operations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Стан довгої операції (лише власник)
+         * @description Стани `pending → running → succeeded | failed`. Чужа або неіснуюча операція — 404. Поки операція
+         *     не завершена, відповідь має `Retry-After`.
+         */
+        get: operations["getOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{id}/accept": {
         parameters: {
             query?: never;
@@ -396,6 +445,26 @@ export interface components {
             /** Format: date-time */
             starts_at: string;
             club: components["schemas"]["Club"];
+        };
+        Operation: {
+            id: string;
+            /** @enum {string} */
+            kind: "visit-charge";
+            enrollment_id: string;
+            /** @enum {string} */
+            state: "pending" | "running" | "succeeded" | "failed";
+            version: number;
+            /** @description Для `succeeded`: ідентифікатор ефекту в зовнішній системі й залишок занять; інакше `null` */
+            result: {
+                effect_id: string;
+                class_credits_left: number;
+            } | null;
+            /** @description Для `failed`: причина (відмова за предметним правилом або `external-unavailable`) */
+            reason: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
         };
         Enrollment: {
             id: string;
@@ -1096,6 +1165,71 @@ export interface operations {
             409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["Exhausted"];
+        };
+    };
+    chargeVisit: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Операцію прийнято */
+            202: {
+                headers: {
+                    /** @description Адреса операції */
+                    Location?: string;
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["Exhausted"];
+        };
+    };
+    getOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан операції */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    "Retry-After": components["headers"]["RetryAfter"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     acceptOffer: {

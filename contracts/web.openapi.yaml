@@ -31,6 +31,8 @@ tags:
     description: Розклад групових тренувань
   - name: enrollments
     description: Запис на тренування та місце в черзі очікування
+  - name: operations
+    description: Довгі операції, що викликають зовнішню систему
 
 paths:
   /health:
@@ -616,6 +618,95 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "503":
           $ref: "#/components/responses/Exhausted"
+  /v1/enrollments/{id}/visits:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [operations]
+      operationId: chargeVisit
+      summary: Списати заняття з абонемента (довга операція)
+      description: |
+        Запис про намір і подія `visit.requested` потрапляють у базу однією транзакцією, відповідь 202
+        надходить до виклику зовнішньої системи. Фонова задача викликає симулятор «система абонементів»
+        з ключем, що дорівнює ідентифікатору операції; стан читають за адресою з `Location`, не частіше
+        за `Retry-After`. Повтор із тим самим `Idempotency-Key` повертає ту саму операцію. Для запису
+        може бути одне успішне або поточне списання; після `failed` можна почати нове.
+      x-course: long-operation
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+            examples:
+              normal:
+                summary: Списати заняття за підтвердженим записом із абонементом
+                value: {}
+      responses:
+        "202":
+          description: Операцію прийнято
+          headers:
+            Location:
+              description: Адреса операції
+              schema:
+                type: string
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "503":
+          $ref: "#/components/responses/Exhausted"
+  /v1/operations/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [operations]
+      operationId: getOperation
+      summary: Стан довгої операції (лише власник)
+      description: |
+        Стани `pending → running → succeeded | failed`. Чужа або неіснуюча операція — 404. Поки операція
+        не завершена, відповідь має `Retry-After`.
+      responses:
+        "200":
+          description: Стан операції
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Operation"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /v1/enrollments/{id}/accept:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -809,6 +900,29 @@ components:
           format: date-time
         club:
           $ref: "#/components/schemas/Club"
+    Operation:
+      type: object
+      required: [id, kind, enrollment_id, state, version, result, reason, created_at, updated_at]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [visit-charge]}
+        enrollment_id: {type: string}
+        state: {type: string, enum: [pending, running, succeeded, failed]}
+        version: {type: integer, minimum: 1}
+        result:
+          description: "Для `succeeded`: ідентифікатор ефекту в зовнішній системі й залишок занять; інакше `null`"
+          oneOf:
+            - type: object
+              required: [effect_id, class_credits_left]
+              properties:
+                effect_id: {type: string}
+                class_credits_left: {type: integer, minimum: 0}
+            - type: "null"
+        reason:
+          type: [string, "null"]
+          description: "Для `failed`: причина (відмова за предметним правилом або `external-unavailable`)"
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
     Enrollment:
       type: object
       required:

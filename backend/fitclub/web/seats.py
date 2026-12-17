@@ -15,7 +15,7 @@ from psycopg.errors import UniqueViolation
 
 from ..domain import enrollment as rules
 from ..domain import time_rules
-from ..platform import config
+from ..platform import config, outbox
 from ..platform.problems import Problem
 from . import schemas
 
@@ -107,6 +107,13 @@ async def _insert(
         if error.diag.constraint_name == "enrollment_one_active":
             raise _already() from None
         raise
+    await outbox.add(
+        conn,
+        "enrollment.created",
+        enrollment_id,
+        1,
+        {"enrollment_id": enrollment_id, "class_id": body.class_id, "user_id": user_id, "status": str(status.value)},
+    )
     return enrollment_id
 
 
@@ -221,13 +228,25 @@ async def offer_free_seats(conn: AsyncConnection, class_id: str) -> list[str]:
                     WHERE e.id = (SELECT id FROM enrollment
                                    WHERE class_id = %(class)s AND status = 'waiting'
                                    ORDER BY queue_pos LIMIT 1)
-                   RETURNING e.id""",
+                   RETURNING e.id, e.user_id, e.version, e.offer_expires_at""",
                 {"class": class_id, "ttl": time_rules.OFFER_TTL},
             )
         ).fetchone()
         if row is None:
             return offered
         offered.append(row["id"])
+        await outbox.add(
+            conn,
+            "seat.offered",
+            row["id"],
+            row["version"],
+            {
+                "enrollment_id": row["id"],
+                "class_id": class_id,
+                "user_id": row["user_id"],
+                "offer_expires_at": row["offer_expires_at"].isoformat(),
+            },
+        )
 
 
 async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_id: str) -> None:
@@ -244,11 +263,21 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_
     if not rules.can_transition(status, rules.Status.CANCELLED):
         raise Problem(409, "enrollment-not-active", "The enrollment is no longer active", f"Its status is {status}")
 
-    await conn.execute(
-        """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
-            WHERE id = %s AND user_id = %s""",
-        (enrollment_id, user_id),
-    )
+    cancelled = await (
+        await conn.execute(
+            """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
+                WHERE id = %s AND user_id = %s RETURNING version""",
+            (enrollment_id, user_id),
+        )
+    ).fetchone()
+    if status is not rules.Status.WAITING:  # a waiting person held no seat
+        await outbox.add(
+            conn,
+            "seat.released",
+            enrollment_id,
+            cancelled["version"],
+            {"enrollment_id": enrollment_id, "class_id": class_id, "user_id": user_id, "reason": "cancelled"},
+        )
     if status is rules.Status.ENROLLED:
         await conn.execute("UPDATE gym_class SET enrolled = enrolled - 1 WHERE id = %s", (class_id,))
     elif status is rules.Status.OFFERED:
@@ -314,14 +343,25 @@ async def close_class(conn: AsyncConnection, class_id: str, trainer_id: str) -> 
         return
     if time_rules.has_started(await database_now(conn), gym_class["starts_at"]):
         raise Problem(409, "class-started", "The class has already started")
-    await conn.execute(
-        """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
-            WHERE class_id = %s AND status IN ('waiting', 'offered', 'enrolled')""",
-        (class_id,),
-    )
+    affected = await (
+        await conn.execute(
+            """UPDATE enrollment SET status = 'cancelled', offer_expires_at = NULL, version = version + 1
+                WHERE class_id = %s AND status IN ('waiting', 'offered', 'enrolled')
+               RETURNING id, user_id""",
+            (class_id,),
+        )
+    ).fetchall()
     await conn.execute(
         "UPDATE gym_class SET cancelled = true, enrolled = 0, offered = 0 WHERE id = %s AND trainer_id = %s",
         (class_id, trainer_id),
+    )
+    # a class is cancelled once, so the version of this fact is 1
+    await outbox.add(
+        conn,
+        "class.cancelled",
+        class_id,
+        1,
+        {"class_id": class_id, "trainer_id": trainer_id, "affected": [dict(row) for row in affected]},
     )
 
 
@@ -345,15 +385,31 @@ async def expire_offers(conn: AsyncConnection) -> int:
             ).fetchone()
             if locked is None:
                 continue  # somebody works with this class now; the next sweep will return to it
-            closed = await conn.execute(
-                """UPDATE enrollment SET status = 'expired', offer_expires_at = NULL, version = version + 1
-                    WHERE class_id = %s AND status = 'offered' AND offer_expires_at <= clock_timestamp()""",
-                (found["class_id"],),
-            )
-            if closed.rowcount:
+            closed = await (
                 await conn.execute(
-                    "UPDATE gym_class SET offered = offered - %s WHERE id = %s", (closed.rowcount, found["class_id"])
+                    """UPDATE enrollment SET status = 'expired', offer_expires_at = NULL, version = version + 1
+                        WHERE class_id = %s AND status = 'offered' AND offer_expires_at <= clock_timestamp()
+                       RETURNING id, user_id, version""",
+                    (found["class_id"],),
                 )
+            ).fetchall()
+            if closed:
+                await conn.execute(
+                    "UPDATE gym_class SET offered = offered - %s WHERE id = %s", (len(closed), found["class_id"])
+                )
+                for gone in closed:
+                    await outbox.add(
+                        conn,
+                        "seat.released",
+                        gone["id"],
+                        gone["version"],
+                        {
+                            "enrollment_id": gone["id"],
+                            "class_id": found["class_id"],
+                            "user_id": gone["user_id"],
+                            "reason": "expired",
+                        },
+                    )
                 await offer_free_seats(conn, found["class_id"])
-            total += closed.rowcount
+            total += len(closed)
     return total

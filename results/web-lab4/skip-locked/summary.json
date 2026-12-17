@@ -1,0 +1,47 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T23:24:23+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.9,
+      2.8,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "rows": 30000,
+  "runs": [
+    {
+      "publishers": 1,
+      "rows": 30000,
+      "seconds_to_empty": 6.22,
+      "seconds_first_to_last_mark": 5.43,
+      "rows_per_second": 5528.6,
+      "max_attempts_of_a_row": 1,
+      "messages_in_topic": 30000,
+      "distinct_event_ids": 30000
+    },
+    {
+      "publishers": 2,
+      "rows": 30000,
+      "seconds_to_empty": 3.63,
+      "seconds_first_to_last_mark": 2.79,
+      "rows_per_second": 10754.2,
+      "max_attempts_of_a_row": 1,
+      "messages_in_topic": 30000,
+      "distinct_event_ids": 30000
+    },
+    {
+      "publishers": 3,
+      "rows": 30000,
+      "seconds_to_empty": 3.51,
+      "seconds_first_to_last_mark": 2.59,
+      "rows_per_second": 11567.1,
+      "max_attempts_of_a_row": 1,
+      "messages_in_topic": 30000,
+      "distinct_event_ids": 30000
+    }
+  ],
+  "passed": true
+}

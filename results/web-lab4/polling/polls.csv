@@ -1,0 +1,17 @@
+client,operation,requests,learned_after_s
+Retry-After,1,2,1.465
+every 100 ms,1,30,0.122
+Retry-After,2,2,0.657
+every 100 ms,2,13,0.029
+Retry-After,3,2,1.483
+every 100 ms,3,15,0.122
+Retry-After,4,2,0.872
+every 100 ms,4,24,0.046
+Retry-After,5,2,0.982
+every 100 ms,5,14,0.066
+Retry-After,6,2,1.063
+every 100 ms,6,12,0.015
+Retry-After,7,2,0.743
+every 100 ms,7,23,0.088
+Retry-After,8,1,0.116
+every 100 ms,8,15,0.088

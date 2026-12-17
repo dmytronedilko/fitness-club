@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ProblemView } from "@/components/problem";
 import { LoginRequired, useSession } from "@/components/user";
-import { api, ApiError, type Enrollment } from "@/lib/client";
+import { api, ApiError, type Enrollment, type Operation } from "@/lib/client";
 import { formatMoment, formatMoney } from "@/lib/format";
+import { messageFor, reasonFor } from "@/lib/messages";
+import { OperationStillRunning, waitForOperation } from "@/lib/operations";
 
 function describe(e: Enrollment): string {
   switch (e.status) {
@@ -24,6 +26,19 @@ function describe(e: Enrollment): string {
   }
 }
 
+const STATES: Record<Operation["state"], string> = {
+  pending: "Запит прийнято, чекаємо на виконання…",
+  running: "Система абонементів списує заняття…",
+  succeeded: "Заняття списано.",
+  failed: "Заняття не списано.",
+};
+
+function describeOperation(o: Operation): string {
+  if (o.state === "succeeded") return `${STATES.succeeded} Залишилось занять: ${o.result?.class_credits_left ?? "?"}.`;
+  if (o.state === "failed") return reasonFor(o.reason);
+  return STATES[o.state];
+}
+
 export default function MyEnrollmentsPage() {
   const session = useSession();
   const userId = session.state === "signed-in" ? session.me.id : null;
@@ -31,6 +46,26 @@ export default function MyEnrollmentsPage() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<ApiError | null>(null);
   const [revision, setRevision] = useState(0);
+  // the state of the charge of each enrollment, as the last answer of the server said
+  const [charges, setCharges] = useState<Record<string, string>>({});
+
+  async function charge(enrollmentId: string) {
+    const key = crypto.randomUUID(); // one key for the whole operation: a repeated click is the same operation
+    setActionError(null);
+    try {
+      const started = await api.startVisit(enrollmentId, key);
+      const show = (o: Operation) => setCharges((c) => ({ ...c, [enrollmentId]: describeOperation(o) }));
+      await waitForOperation(started, api.operation, show);
+    } catch (error) {
+      if (error instanceof OperationStillRunning) {
+        setCharges((c) => ({ ...c, [enrollmentId]: "Операція ще виконується. Перевірте стан пізніше." }));
+      } else if (error instanceof ApiError) {
+        setCharges((c) => ({ ...c, [enrollmentId]: messageFor(error.slug) }));
+      } else {
+        throw error;
+      }
+    }
+  }
 
   async function act(action: () => Promise<Enrollment>) {
     setBusy(true);
@@ -97,11 +132,19 @@ export default function MyEnrollmentsPage() {
                   <td>{formatMoment(e.gym_class.starts_at, e.gym_class.club.tz)}</td>
                   <td>{e.gym_class.club.name}</td>
                   <td>{describe(e)}</td>
-                  <td>{e.payment === "membership" ? "абонемент" : formatMoney(e.price)}</td>
+                  <td>
+                    {e.payment === "membership" ? "абонемент" : formatMoney(e.price)}
+                    {charges[e.id] && <div className="muted small">{charges[e.id]}</div>}
+                  </td>
                   <td className="row-actions">
                     {e.status === "offered" && (
                       <button disabled={busy} onClick={() => void act(() => api.accept(e))}>
                         Прийняти
+                      </button>
+                    )}
+                    {e.status === "enrolled" && e.payment === "membership" && (
+                      <button disabled={busy} onClick={() => void charge(e.id)}>
+                        Списати заняття
                       </button>
                     )}
                     {["waiting", "offered", "enrolled"].includes(e.status) && (

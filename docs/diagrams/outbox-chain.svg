@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 590" width="980" height="590" font-family="PT Serif, serif" font-size="16">
+<rect width="100%" height="100%" fill="#ffffff"/>
+<rect x="20" y="20" width="940" height="250" rx="14" fill="#fdf6e3" stroke="#999" stroke-dasharray="6 4"/>
+<text x="40" y="46" font-size="15" fill="#444">запит і запис у базу: все або нічого</text>
+<rect x="40" y="70" width="170" height="92" rx="10" fill="#fff" stroke="#333"/>
+<text x="125" y="96" text-anchor="middle" font-weight="bold">клієнт Next.js</text>
+<text x="125" y="118" text-anchor="middle" font-size="13" fill="#444">POST …/visits + ключ</text>
+<text x="125" y="138" text-anchor="middle" font-size="13" fill="#444">GET /v1/operations/{id}</text>
+<text x="125" y="156" text-anchor="middle" font-size="13" fill="#444">пауза = Retry-After</text>
+<rect x="260" y="70" width="210" height="130" rx="10" fill="#fff" stroke="#333"/>
+<text x="365" y="96" text-anchor="middle" font-weight="bold">api: app-a, app-b</text>
+<text x="365" y="120" text-anchor="middle" font-size="13" fill="#444">202 + Location + Retry-After</text>
+<text x="365" y="140" text-anchor="middle" font-size="13" fill="#444">власник — умова запиту</text>
+<text x="365" y="160" text-anchor="middle" font-size="13" fill="#444">у брокер не пише ніколи</text>
+<text x="365" y="180" text-anchor="middle" font-size="13" fill="#444">traceparent → рядок outbox</text>
+<rect x="520" y="40" width="420" height="214" rx="12" fill="#fff" stroke="#999" stroke-dasharray="6 4"/>
+<text x="540" y="62" font-size="15" fill="#444">PostgreSQL</text>
+<rect x="540" y="74" width="180" height="56" rx="8" fill="#e8f3ea" stroke="#333"/>
+<text x="630" y="98" text-anchor="middle" font-weight="bold">operations</text>
+<text x="630" y="116" text-anchor="middle" font-size="12" fill="#444">pending → running → final</text>
+<rect x="740" y="74" width="180" height="56" rx="8" fill="#e8f3ea" stroke="#333"/>
+<text x="830" y="98" text-anchor="middle" font-weight="bold">outbox</text>
+<text x="830" y="116" text-anchor="middle" font-size="12" fill="#444">id події не змінюється</text>
+<rect x="540" y="142" width="180" height="48" rx="8" fill="#fff" stroke="#333"/>
+<text x="630" y="164" text-anchor="middle" font-weight="bold">processed_messages</text>
+<text x="630" y="181" text-anchor="middle" font-size="12" fill="#444">PK (обробник, id події)</text>
+<rect x="740" y="142" width="180" height="48" rx="8" fill="#fff" stroke="#333"/>
+<text x="830" y="164" text-anchor="middle" font-weight="bold">notifications</text>
+<text x="830" y="181" text-anchor="middle" font-size="12" fill="#444">одне на (подія, вид, людина)</text>
+<rect x="540" y="200" width="380" height="42" rx="8" fill="#fff" stroke="#333"/>
+<text x="730" y="219" text-anchor="middle" font-weight="bold">quarantine</text>
+<text x="730" y="235" text-anchor="middle" font-size="12" fill="#444">подія з тим самим id, причина, спроби</text>
+<line x1="210" y1="116" x2="252" y2="116" stroke="#333"/><polygon points="260,116 252,112 252,120" fill="#333"/>
+<line x1="470" y1="116" x2="512" y2="116" stroke="#333"/><polygon points="520,116 512,112 512,120" fill="#333"/>
+<text x="491" y="108" text-anchor="middle" font-size="12" fill="#444">1 транзакція</text>
+<rect x="20" y="300" width="940" height="270" rx="14" fill="#e8f3ea" stroke="#999" stroke-dasharray="6 4"/>
+<text x="40" y="326" font-size="15" fill="#444">фонові процеси: події до брокера й назад, зовнішня система</text>
+<rect x="40" y="346" width="200" height="104" rx="10" fill="#fff" stroke="#333"/>
+<text x="140" y="372" text-anchor="middle" font-weight="bold">publisher</text>
+<text x="140" y="394" text-anchor="middle" font-size="13" fill="#444">FOR UPDATE SKIP LOCKED</text>
+<text x="140" y="412" text-anchor="middle" font-size="13" fill="#444">надіслати, дочекатися acks=all,</text>
+<text x="140" y="430" text-anchor="middle" font-size="13" fill="#444">лише тоді published_at</text>
+<rect x="290" y="346" width="200" height="104" rx="10" fill="#fff" stroke="#333"/>
+<text x="390" y="372" text-anchor="middle" font-weight="bold">Kafka</text>
+<text x="390" y="394" text-anchor="middle" font-size="13" fill="#444">domain-events (ключ = сутність)</text>
+<text x="390" y="412" text-anchor="middle" font-size="13" fill="#444">seat-events, domain-events.dlq</text>
+<text x="390" y="430" text-anchor="middle" font-size="13" fill="#444">доставка щонайменше раз</text>
+<rect x="540" y="346" width="240" height="104" rx="10" fill="#fff" stroke="#333"/>
+<text x="660" y="372" text-anchor="middle" font-weight="bold">worker</text>
+<text x="660" y="394" text-anchor="middle" font-size="13" fill="#444">POST /visits, ключ = id операції</text>
+<text x="660" y="412" text-anchor="middle" font-size="13" fill="#444">одна транзакція: операція, абонемент,</text>
+<text x="660" y="430" text-anchor="middle" font-size="13" fill="#444">позначка, сповіщення, visit.charged;</text>
+<text x="660" y="446" text-anchor="middle" font-size="13" fill="#444">після неї — ack, 3 спроби → карантин</text>
+<rect x="830" y="346" width="110" height="104" rx="10" fill="#fff" stroke="#333"/>
+<text x="885" y="372" text-anchor="middle" font-weight="bold">симулятор</text>
+<text x="885" y="394" text-anchor="middle" font-size="13" fill="#444">1–4 с</text>
+<text x="885" y="412" text-anchor="middle" font-size="13" fill="#444">10 % відмов</text>
+<text x="885" y="430" text-anchor="middle" font-size="13" fill="#444">1 ефект</text>
+<text x="885" y="446" text-anchor="middle" font-size="13" fill="#444">на ключ</text>
+<line x1="240" y1="398" x2="282" y2="398" stroke="#333"/><polygon points="290,398 282,394 282,402" fill="#333"/>
+<line x1="490" y1="398" x2="532" y2="398" stroke="#333"/><polygon points="540,398 532,394 532,402" fill="#333"/>
+<line x1="780" y1="398" x2="822" y2="398" stroke="#333"/><polygon points="830,398 822,394 822,402" fill="#333"/>
+<line x1="140" y1="270" x2="140" y2="338" stroke="#333"/><polygon points="140,346 136,338 144,338" fill="#333"/>
+<text x="150" y="292" font-size="12" fill="#444">читає й позначає outbox</text>
+<line x1="660" y1="338" x2="660" y2="278" stroke="#333"/><polygon points="660,270 656,278 664,278" fill="#333"/>
+<text x="670" y="292" font-size="12" fill="#444">пише результат</text>
+<rect x="40" y="480" width="440" height="72" rx="10" fill="#fbe9e7" stroke="#b3382c"/>
+<text x="260" y="506" text-anchor="middle" font-weight="bold" fill="#b3382c">publisher_before_send</text>
+<text x="260" y="526" text-anchor="middle" font-size="13" fill="#444">подію взято з таблиці, у брокер не надіслано; після перезапуску</text>
+<text x="260" y="543" text-anchor="middle" font-size="13" fill="#444">той самий рядок публікується з тим самим id</text>
+<rect x="520" y="480" width="420" height="72" rx="10" fill="#fbe9e7" stroke="#b3382c"/>
+<text x="730" y="506" text-anchor="middle" font-weight="bold" fill="#b3382c">after_external_before_commit</text>
+<text x="730" y="526" text-anchor="middle" font-size="13" fill="#444">відповідь симулятора є, у базі її немає; повтор із тим самим</text>
+<text x="730" y="543" text-anchor="middle" font-size="13" fill="#444">ключем повертає збережене, ефект один</text>
+<line x1="140" y1="450" x2="140" y2="472" stroke="#b3382c"/><polygon points="140,480 136,472 144,472" fill="#b3382c"/>
+<line x1="660" y1="450" x2="660" y2="472" stroke="#b3382c"/><polygon points="660,480 656,472 664,472" fill="#b3382c"/>
+</svg>

@@ -27,6 +27,12 @@ EVENTS_TOPIC = os.environ.get("EVENTS_TOPIC", "entries")
 
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 EXTERNAL_URL = os.environ.get("EXTERNAL_URL", "http://localhost:8090")
+EXTERNAL_TIMEOUT_S = _float("EXTERNAL_TIMEOUT_S", 8.0)  # how long the worker waits for the membership simulator
+OPERATION_RETRY_AFTER_S = _int("OPERATION_RETRY_AFTER_S", 2)  # Retry-After of a pending operation
+PUBLISH_BATCH = _int("PUBLISH_BATCH", 50)  # events the publisher takes in one transaction
+PUBLISH_POLL_S = _float("PUBLISH_POLL_S", 0.2)  # sleep of the publisher when the outbox is empty
+WORKER_ATTEMPTS = _int("WORKER_ATTEMPTS", 3)  # attempts of the worker for one event before quarantine (Д4.4)
+WORKER_PAUSE_S = _float("WORKER_PAUSE_S", 2.0)  # pause between the attempts
 FLAGS_URL = os.environ.get("FLAGS_URL", "http://localhost:8099")
 OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "http://localhost:8180/realms/project")
 OIDC_INTERNAL_URL = os.environ.get("OIDC_INTERNAL_URL", OIDC_ISSUER)

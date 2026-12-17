@@ -5,6 +5,9 @@ type Schemas = components["schemas"];
 export type GymClass = Schemas["GymClass"];
 export type Enrollment = Schemas["Enrollment"];
 export type Me = Schemas["Me"];
+export type Operation = Schemas["Operation"];
+/** An operation with what the answer said about waiting: Retry-After in seconds, if it was sent. */
+export type Observed = { operation: Operation; retryAfter: number | null };
 export type EnrollmentCreate = { class_id: string; on_full?: "reject" | "waitlist"; payment?: "membership" | "single" };
 
 /** A failed request. `slug` is the last segment of the Problem Details `type`. */
@@ -55,6 +58,10 @@ export const API_URL = process.env.NEXT_PUBLIC_WEB_API_URL ?? "http://localhost:
 
 export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) => fetch(...args)) {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return (await requestWithHeaders<T>(path, init)).body;
+  }
+
+  async function requestWithHeaders<T>(path: string, init: RequestInit = {}): Promise<{ body: T; headers: Headers }> {
     let response: Response;
     try {
       // the session is an HttpOnly cookie: the browser attaches it, this code never sees it
@@ -63,10 +70,15 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
       throw new ApiError(0, "network", "Server is unreachable", null, null);
     }
     if (!response.ok) throw await toError(response);
-    if (response.status === 204) return undefined as T;
+    if (response.status === 204) return { body: undefined as T, headers: response.headers };
     // Only the fields the client uses are read, so unknown extra fields do no harm.
-    return (await response.json()) as T;
+    return { body: (await response.json()) as T, headers: response.headers };
   }
+
+  const retryAfterOf = (headers: Headers): number | null => {
+    const seconds = Number.parseInt(headers.get("retry-after") ?? "", 10);
+    return Number.isNaN(seconds) ? null : seconds;
+  };
 
   const enrollment = (id: string, action: string) => `/v1/enrollments/${encodeURIComponent(id)}/${action}`;
 
@@ -98,6 +110,20 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
     /** Accepts the offer the user is looking at: a change made meanwhile gives 412. */
     accept: (e: Pick<Enrollment, "id" | "version">) =>
       request<Enrollment>(enrollment(e.id, "accept"), { method: "POST", headers: { "If-Match": `"${e.version}"` } }),
+    /** Starts the charge of a class from the membership: 202, the state is read with `operation`. */
+    startVisit: async (enrollmentId: string, key: string): Promise<Observed> => {
+      const { body, headers } = await requestWithHeaders<Operation>(enrollment(enrollmentId, "visits"), {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        signal: AbortSignal.timeout(8_000),
+      });
+      return { operation: body, retryAfter: retryAfterOf(headers) };
+    },
+    /** The state of a long operation; Retry-After says when to ask again. */
+    operation: async (id: string): Promise<Observed> => {
+      const { body, headers } = await requestWithHeaders<Operation>(`/v1/operations/${encodeURIComponent(id)}`);
+      return { operation: body, retryAfter: retryAfterOf(headers) };
+    },
     /** Every page of the list, following next_cursor until it is null. */
     allEnrollments: async (limit = 10) => {
       const items: Enrollment[] = [];

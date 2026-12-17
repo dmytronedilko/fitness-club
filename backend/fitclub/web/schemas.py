@@ -2,7 +2,7 @@
 currency, moments are ISO 8601 in UTC (the client shows them in the zone of the club)."""
 
 from datetime import UTC, datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, SecretStr
 
@@ -115,3 +115,17 @@ def money(amount_minor: int, currency: str) -> Money:
 
 def club(row: dict[str, Any]) -> Club:
     return Club(id=row["club_id"], name=row["club_name"], tz=row["club_tz"])
+
+
+class Operation(BaseModel):
+    """A long operation that calls the external system (lab 4). `version` grows with every change of state."""
+
+    id: str
+    kind: str
+    enrollment_id: str
+    state: Literal["pending", "running", "succeeded", "failed"]
+    version: int
+    result: dict[str, Any] | None
+    reason: str | None
+    created_at: Moment
+    updated_at: Moment

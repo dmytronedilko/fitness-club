@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T23:23:33+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.4,
+      2.9,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "copies": 5,
+  "cases": [
+    {
+      "event": "visit.requested",
+      "state": "succeeded",
+      "copies_sent_again": 5,
+      "copies_in_topic": 5,
+      "external_calls_after": 0,
+      "external_effects_total": 1,
+      "credits_changed_by_copies": 0,
+      "notifications_added_by_copies": 0,
+      "marks": 1
+    },
+    {
+      "event": "seat.offered",
+      "state": "",
+      "copies_sent_again": 5,
+      "copies_in_topic": 5,
+      "external_calls_after": 0,
+      "external_effects_total": 0,
+      "credits_changed_by_copies": 0,
+      "notifications_added_by_copies": 0,
+      "marks": 1,
+      "notifications_total": 1
+    }
+  ],
+  "passed": true
+}

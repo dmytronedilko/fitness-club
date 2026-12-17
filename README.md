@@ -12,10 +12,10 @@
 черзі на 15 хвилин. Вхід через турнікет списує відвідування клубу й оновлює заповненість залу.
 Адміністратор бачить прогнози, звіти та потокову панель.
 
-Поточний стан: **етап 6 (надійне списання на вході)**, DPC ЛР3. Працюють вхід відвідувача й тренера, розклад, запис або черга
+Поточний стан: **етап 7 (довгі операції й події)**, Web ЛР4. Працюють вхід відвідувача й тренера, розклад, запис або черга
 очікування, скасування з пропозицією місця першому в черзі, прийняття пропозиції, скасування тренування тренером,
 вхід і вихід через турнікет, заповненість залів, паралельний розрахунок прогнозу відвідувань, гістограма
-тривалості перебування й прогноз неявок. Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
+тривалості перебування й прогноз неявок, списання заняття з абонемента як довга операція (202, події в Kafka, симулятор). Що саме перевірено — у [docs/traceability.md](docs/traceability.md).
 
 **Головна операція** — `POST /v1/enrollments`: в одній транзакції перевіряє тренування, займає місце й
 створює запис; якщо місця немає, ставить у чергу (`on_full: waitlist`) або відповідає 409. Запит має заголовок
@@ -313,6 +313,68 @@ docker compose --profile core --profile extras up -d keycloak
 
 Далі — «Увійти через Keycloak» на сторінці `http://localhost:8081/login`.
 
+### Web ЛР4. Довгі операції, події й зовнішня система
+
+| Пункт | Де реалізовано | Як перевірити |
+|---|---|---|
+| О4.1 довга операція, 202 | `backend/fitclub/web/operations.py`, `migrations/009_web_events.sql` | `make verify-stack` (`test_stack_events.py`); дослід `web-lab4/polling` |
+| О4.2 transactional outbox, публікатор | `backend/fitclub/platform/outbox.py`, `jobs/publisher.py`, події в `web/seats.py` | `make verify-stack`; досліди `web-lab4/publisher-fault`, `web-lab4/skip-locked` |
+| О4.3 обробник і симулятор | `backend/fitclub/jobs/worker.py`, `sim/membership/` | `make verify-stack`; досліди `web-lab4/worker-fault`, `web-lab4/duplicates` |
+| О4.4 керовані відмови | `publisher_before_send` у `jobs/publisher.py`, `after_external_before_commit` у `jobs/worker.py` | досліди `web-lab4/publisher-fault`, `web-lab4/worker-fault`; вручну, див. розділ 8 |
+| О4.5 опитування стану в клієнті | `frontend/src/lib/operations.ts`, `frontend/src/app/me/page.tsx` | `make frontend`; дослід `web-lab4/polling`; вручну на :8081 |
+| Д4.1 CloudEvents 1.0 | `backend/fitclub/platform/outbox.py` (`envelope`) | `make test` (`test_asyncapi.py`) |
+| Д4.2 AsyncAPI 3.0 | `contracts/asyncapi.yaml` | `make contracts`; `make test` (`test_asyncapi.py`) |
+| Д4.3 наскрізна траса | `platform/telemetry.py` (`span`), `traceparent` у рядку outbox і заголовку Kafka | дослід `web-lab4/trace`; Jaeger на :16686 |
+| Д4.4 карантин | `jobs/worker.py` (`quarantine`), `jobs/replay.py`, таблиця `quarantine`, тема `domain-events.dlq` | `make verify-stack`; дослід `web-lab4/outage` |
+
+![Ланцюг: запит, outbox, publisher, Kafka, worker, симулятор](docs/diagrams/outbox-chain.svg)
+
+**Як влаштовано.** `POST /v1/enrollments/{id}/visits` (потрібен `Idempotency-Key`) лише записує намір: рядок у `operations`
+і подію `visit.requested` у `outbox` в одній транзакції, відповідь — 202, `Location: /v1/operations/{id}`, `Retry-After`.
+`publisher` вибирає з `outbox` пакети через `FOR UPDATE SKIP LOCKED`, надсилає в Kafka (`acks=all`) і лише тоді ставить
+`published_at`; id події при повторній публікації той самий. `worker` читає `domain-events`, викликає симулятор з ключем,
+що дорівнює id операції, і однією транзакцією фіксує стан операції, зменшення `membership.class_credits`, позначку
+«обробник, подія», сповіщення та подію `visit.charged`; підтвердження брокеру — після коміту. Усі події — CloudEvents 1.0
+(`id`, `type`, `subject`, `time`, `entityversion`, `traceparent`); теми й повідомлення описано в `contracts/asyncapi.yaml`.
+
+Події, що пише Web-частина: `enrollment.created`, `seat.offered`, `visit.requested`, `visit.charged`, `class.cancelled`
+(тема `domain-events`) і `seat.released` (тема `seat-events`). Сповіщення в таблицю `notifications` кладе `worker`;
+доставляти їх у браузер почне `router` на етапі 8.
+
+**Показати довгу операцію з командного рядка** (демо-користувач `visitor1`, пароль із коментаря в `migrations/003_seed_demo.sql`):
+
+```bash
+curl -s -c /tmp/fitclub.cookies http://localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"login": "visitor1", "password": "visitor-pass"}'
+```
+
+Далі запишіться на тренування з абонементом (`POST /v1/enrollments`), візьміть `id` запису й запустіть списання; адреса операції буде в `Location`:
+
+```bash
+curl -si -b /tmp/fitclub.cookies -X POST http://localhost:8080/v1/enrollments/<id запису>/visits -H "Idempotency-Key: $(uuidgen)"
+```
+
+```bash
+curl -s -b /tmp/fitclub.cookies http://localhost:8080/v1/operations/<id операції>
+```
+
+Стан іде `pending → running → succeeded | failed`. Кожне списання відбувається після 1–4 с затримки симулятора; 10 % списань
+симулятор відхиляє причиною «абонемент вичерпано» (стан `failed`, абонемент не змінено). Подивитися ефект у симуляторі:
+`curl -s "localhost:8090/effects?key=<id операції>"`. У клієнті те саме — кнопка «Списати заняття» на сторінці `/me`.
+
+**Карантин.** Подія, яку `worker` не зміг обробити за `WORKER_ATTEMPTS` (3) спроб із паузою `WORKER_PAUSE_S` (2 с), потрапляє в таблицю
+`quarantine` і в тему `domain-events.dlq` з причиною. Повторити оброблення (id події не змінюється):
+
+```bash
+docker compose --profile core exec worker python -m fitclub.jobs.replay <id події>
+```
+
+**Трасування (Д4.3).** З `OTEL_ENABLED=on` і профілем `obs` (Jaeger на :16686) запит, рядок `outbox`, `publisher`, `worker` і виклик
+симулятора — одна траса:
+
+```bash
+OTEL_ENABLED=on docker compose --profile core --profile obs up -d --build
+```
+
 ### DPC ЛР1. Сервіс із чергою та модель виконання
 
 | Пункт | Де реалізовано | Як перевірити |
@@ -474,6 +536,22 @@ Ray-вузли ділять 10 CPU віртуальної машини з реш
 
 Графіки DPC ЛР3: `uv run --no-project --python 3.14 --with matplotlib python experiments/dpc_lab3/plots.py`.
 
+Досліди Web ЛР4 запускаються на піднятому `core` (`uv run --project backend python experiments/run_all.py web-lab4/<назва>`); вони
+перезапускають `external-sim`, `publisher`, а `trace` — ще й `app-a`, `app-b`, `worker` і підіймає `obs`, а потім повертають
+типові налаштування. Результати — `results/web-lab4/<назва>/`.
+
+| Дослід | Дані | Очікування | Результат |
+|---|---|---|---|
+| `publisher-fault`, О4.4 | 5 разів скасування з відмовою `publisher_before_send` | події опубліковано по одній копії з тими самими `id` | 5 з 5: по 1 копії `seat.released` і `seat.offered`, те саме `id`, 1 сповіщення; затримка 0,55–1,93 с |
+| `worker-fault`, О4.4 | 5 списань, які симулятор приймає, і 4, які відмовляє; відмова `after_external_before_commit` | 1 ефект або жодного, одне списання, ≈ 5 с | 9 з 9: симулятор обчислив 1 раз, повторив 1 раз; ефект 1/0, абонемент −1/0; час 10,0–12,6 с (прогноз за часом не справдився) |
+| `duplicates`, О4.2, О4.3 | по 5 копій оброблених `visit.requested` і `seat.offered` | жодної дії від копій | 0 викликів симулятора, 0 змін абонемента, 0 нових сповіщень |
+| `outage`, Д4.4 | симулятор недоступний 3 с і 60 с, потім повторення з карантину | 3 спроби, пауза 2 с, карантин ≈ 4–5 с, той самий `id` | спроби з паузою 2,01 с; карантин через 4,71 с; повторення — `succeeded`, ефект 1, абонемент −1 |
+| `skip-locked`, О4.2 | 30 000 рядків, 1/2/3 `publisher` | кожен рядок один раз; ×1,5–2,5 для трьох | 5 529 / 10 754 / 11 567 рядків/с (×1,95 і ×2,09); 30 000 різних `id` у кожному прогоні |
+| `polling`, О4.5 | 8 списань на клієнт: за `Retry-After` проти кожних 100 мс | менше запитів, запізнення ≤ `Retry-After` | 1,9 проти 18,2 запиту на операцію; запізнення до 1,48 проти 0,12 с |
+| `trace`, Д4.3 | одне списання з `OTEL_ENABLED=on`, Jaeger | одна траса через `app`, `publisher`, `worker` | 25 відрізків, ланцюг батьківських відрізків збігається з очікуваним |
+
+Графіки Web ЛР4: `uv run --no-project --python 3.14 --with matplotlib python experiments/web_lab4/plots.py`.
+
 Усі досліди готових робіт поспіль (близько 40 хвилин): `make experiments`. Графіки DPC ЛР1:
 
 ```bash
@@ -501,7 +579,7 @@ docker compose --profile core exec app-a rm -f /faults/after_commit_before_respo
 
 Межі гарантій після ЛР1:
 
-- Списання заняття з абонемента — етап 7.
+- Списання заняття з абонемента з'явилося на етапі 7 (Web ЛР4).
 
 Межі гарантій після Web ЛР2:
 
@@ -525,7 +603,7 @@ docker compose --profile core exec app-a rm -f /faults/after_commit_before_respo
 - Без Redis вхід за паролем відповідає 503. Уже відкриті сесії продовжують працювати.
 - Зміна пароля й «вийти на всіх пристроях» не реалізовані. JWT відкликається по одному.
 - Вихід після входу через Keycloak завершує сесію FitClub, але не сесію в самому Keycloak.
-- Скасування тренування поки не сповіщає записаних: подія й сповіщення з'являються на етапах 7 і 8.
+- Скасування тренування пише подію `class.cancelled` і рядки в `notifications` (етап 7); у браузер їх доставить `router` на етапі 8.
 
 Межі гарантій після DPC ЛР1:
 
@@ -591,6 +669,62 @@ docker compose --profile core --profile ray exec compute rm -f /faults/after_eff
   Усі вузли стенда — контейнери однієї машини, тому прискорення від кількох вузлів тут не вимірюється.
 - Підключення `compute` до Ray може тривати до хвилини після перезапуску (стара сесія клієнта на головному вузлі
   спливає); проходи за цей час чекають у черзі.
+
+**`publisher_before_send`** (О4.4) — публікатор узяв події з таблиці `outbox`, але ще не надіслав їх у брокер. Увімкнути й викликати подію
+(будь-яка зміна, що пише в `outbox`, наприклад `POST /v1/enrollments`):
+
+```bash
+docker compose --profile core exec app-a touch /faults/publisher_before_send
+```
+
+```bash
+docker compose --profile core logs publisher
+```
+
+У журналі `publisher` з'явиться `"event": "fault.hit", "place": "publisher_before_send"`, Docker його перезапустить, і ті самі рядки
+будуть опубліковані з тими самими `id`. Вимкнути відмову, що не спрацювала:
+
+```bash
+docker compose --profile core exec app-a rm -f /faults/publisher_before_send
+```
+
+**`after_external_before_commit`** (О4.4) — `worker` отримав відповідь симулятора, але ще не зафіксував результат. Увімкнути й запустити списання
+(`POST /v1/enrollments/{id}/visits`):
+
+```bash
+docker compose --profile core exec app-a touch /faults/after_external_before_commit
+```
+
+```bash
+docker compose --profile core logs worker external-sim
+```
+
+`worker` загине (`fault.hit`), після перезапуску Kafka віддасть те саме повідомлення, `worker` повторить виклик із тим самим ключем,
+симулятор поверне збережену відповідь (`"event": "repeat"` у його журналі), і операція завершиться з одним ефектом, одним списанням і одним
+сповіщенням. Перезапуск і перехоплення групи споживачів займають близько десяти секунд. Вимкнути відмову, що не спрацювала:
+
+```bash
+docker compose --profile core exec app-a rm -f /faults/after_external_before_commit
+```
+
+Межі гарантій після Web ЛР4:
+
+- Доставка з `outbox` у Kafka — щонайменше один раз: якщо `publisher` помирає після відправки й до позначки, подія піде вдруге з тим самим
+  `id`. Захист — позначка «обробник, подія» в `processed_messages`, яка пишеться тією самою транзакцією, що й наслідок.
+- Порядок гарантовано лише для подій однієї сутності (ключ повідомлення — id сутності, одна партиція); між сутностями порядку немає.
+  Кілька `publisher` вибирають рядки пакетами, тому порядок публікації між пакетами теж не гарантується.
+- Подія з карантину повертається в `outbox` вручну (`fitclub.jobs.replay`). Поки подія в карантині, операція має стан `failed` із причиною
+  `external-unavailable`, а користувач отримав сповіщення `visit.failed`; після повторення вона стане `succeeded` або `failed` за
+  відповіддю симулятора й користувач отримає друге сповіщення.
+- Тимчасова недоступність симулятора переживається, лише якщо вона коротша за `WORKER_ATTEMPTS × WORKER_PAUSE_S` (≈ 4 с за типових значень);
+  довша — карантин, а повторення з нього — вручну.
+- Якщо абонемент вичерпано локально (рахунок 0), `worker` відмовляє без звернення до симулятора; але якщо кошти закінчилися між
+  зверненням і записом, симулятор уже списав заняття у себе, а в базі операція `failed` з причиною `no-class-credits-left`
+  (розбіжність, яку лишає межа між двома системами; вирівнювання не реалізовано).
+- `worker` один: кілька обробників однієї групи й паралельна обробка однієї події не перевірялися. Після смерті `worker` кінцевий стан настає
+  приблизно через 10 с (дослід `worker-fault`).
+- `notifications` лише накопичуються; доставка в браузер, стрічка з позиціями та таймер пропозиції — етап 8.
+- Якщо Kafka недоступна, `api` усе одно приймає запити (події чекають в `outbox`), але операції лишаються `pending`.
 
 ## 9. Внесок учасників
 

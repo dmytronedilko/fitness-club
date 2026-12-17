@@ -1,0 +1,3 @@
+event,state,copies_sent_again,copies_in_topic,external_calls_after,external_effects_total,credits_changed_by_copies,notifications_added_by_copies,marks,notifications_total
+visit.requested,succeeded,5,5,0,1,0,0,1,
+seat.offered,,5,5,0,0,0,0,1,1
