@@ -1,0 +1,20 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:47:00+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.8,
+      3.3,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "n": 300000000,
+  "runs": 20,
+  "no_active_parts_median_s": 0.011169146047905087,
+  "no_active_parts_max_s": 0.017293832963332534,
+  "state_cancelled_max_s": 0.017293832963332534,
+  "slot_free_after": true,
+  "passed": true
+}

@@ -243,6 +243,11 @@ services:
       # an accepted pass should wait out a slow database instead of ending as `failed`
       STATEMENT_TIMEOUT_MS: ${DPC_STATEMENT_TIMEOUT_MS:-30000}
       POOL_TIMEOUT_S: ${DPC_POOL_TIMEOUT_S:-10}
+      # parallel computations (DPC lab 2)
+      COMPUTE_MAX_JOBS: ${COMPUTE_MAX_JOBS:-2}
+      COMPUTE_START_METHOD: ${COMPUTE_START_METHOD:-forkserver}
+      FORECAST_BASE: ${FORECAST_BASE:-30}
+      FORECAST_PEAK: ${FORECAST_PEAK:-90}
       # only the client: in a Ray node this variable would break `ray status` and `ray start`
       RAY_ADDRESS: ray://ray-head:10001
     ports:

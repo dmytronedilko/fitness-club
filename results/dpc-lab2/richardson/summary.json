@@ -1,0 +1,21 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:47:14+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.4,
+      3.4,
+      2.7
+    ],
+    "other_running_containers": 0
+  },
+  "checks": {
+    "extrapolated_midpoint_is_order_4": true,
+    "extrapolated_trapezoid_is_order_4": true,
+    "extrapolated_simpson_is_order_6": true,
+    "extrapolation_beats_2n_in_first_rows": true,
+    "trapezoid_extrapolated_equals_simpson": true
+  },
+  "passed": true
+}

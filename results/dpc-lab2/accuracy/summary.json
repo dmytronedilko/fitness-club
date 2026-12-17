@@ -1,0 +1,21 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:42:39+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.4,
+      2.3,
+      2.1
+    ],
+    "other_running_containers": 0
+  },
+  "checks": {
+    "main_task_within_tolerance": true,
+    "whole_day_is_rounding_only": true,
+    "orders_on_a_part_of_the_day": true,
+    "orders_on_another_function": true,
+    "bound_covers_error": true
+  },
+  "passed": true
+}

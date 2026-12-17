@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FitClub — DPC API
-  version: 0.1.0
+  version: 0.2.0
   description: |
     API обчислювальної частини (процес `compute`). Маршрути `/v1` потребують
     `Authorization: Bearer <API_TOKEN>`. Помилки — Problem Details (RFC 9457, `application/problem+json`).
@@ -18,6 +18,8 @@ tags:
     description: Службові маршрути, однакові для всіх тем курсу
   - name: turnstile
     description: Входи й виходи через турнікет, заповненість залу
+  - name: forecast
+    description: "Прогнози для адміністратора: відвідування за день (інтеграл), тривалість перебування, неявки"
 
 paths:
   /health:
@@ -252,6 +254,218 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/compute:
+    post:
+      tags: [forecast]
+      operationId: startCompute
+      summary: Кількість відвідувань за день — інтеграл інтенсивності λ(t) у кількох процесах
+      description: |
+        λ(t) = A + B·sin²(πt/16), t — години від 7:00 на проміжку [0; 16], відвідувачів за годину;
+        еталон — F(b) − F(a), де F(t) = (A + B/2)·t − (4B/π)·sin(πt/8). Проміжок ділиться на `n` частин
+        без пропусків і перекриття, між `workers` процесів, кожен повертає локальну суму.
+        `error` — відносна похибка, `tolerance` — допустима відносна похибка цього запиту
+        (межа методу плюс межа округлення). Без `async` відповідь 200 містить результат;
+        з `async: true` відповідь 202, стан і результат читають за `Location`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ComputeRequest"
+            examples:
+              normal:
+                summary: Доба клубу, 4 процеси
+                value: {a: 0, b: 16, n: 20000000, workers: 4, method: midpoint, order: pairwise}
+              asynchronous:
+                summary: Асинхронний розрахунок, який можна скасувати
+                value: {a: 0, b: 16, n: 200000000, workers: 4, async: true}
+              part-of-the-day:
+                summary: Частина доби, де похибка методу помітна
+                value: {a: 0, b: 5, n: 1000, workers: 2, method: simpson, richardson: true}
+      responses:
+        "200":
+          description: Розрахунок завершено (або скасовано, якщо його скасували, поки запит чекав)
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComputeJob"
+        "202":
+          description: "Розрахунок прийнято (`async: true`)"
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComputeJob"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Тіло не відповідає схемі, a ≥ b, n завелике або непарне для Сімпсона
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Уже виконується стільки розрахунків, скільки дозволено (`COMPUTE_MAX_JOBS`)
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/compute/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      tags: [forecast]
+      operationId: getCompute
+      summary: Стан і результат розрахунку
+      description: '`active_parts` — скільки процесів-частин ще працює; після скасування це число спадає до нуля.'
+      responses:
+        "200":
+          description: Стан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComputeJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [forecast]
+      operationId: cancelCompute
+      summary: Скасувати розрахунок
+      description: |
+        Частини дивляться на сигнал скасування між порціями вузлів і завершуються; результат не видається.
+        Для вже завершеного розрахунку відповідь та сама, що й у GET.
+      responses:
+        "202":
+          description: Скасування прийнято
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ComputeJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/histogram:
+    get:
+      tags: [forecast]
+      operationId: getHistogram
+      summary: Гістограма тривалості перебування в клубі, у хвилинах
+      description: |
+        Кожен процес будує свій словник «інтервал → кількість», наприкінці словники об'єднуються;
+        результат збігається з послідовним обчисленням точно. Джерело `generated` — детермінована
+        модель тривалостей за (`seed`, номер візиту), `ledger` — справжні відвідування з журналу.
+      parameters:
+        - {name: workers, in: query, schema: {type: integer, enum: [1, 2, 4], default: 4}}
+        - {name: source, in: query, schema: {type: string, enum: [generated, ledger], default: generated}}
+        - {name: n, in: query, schema: {type: integer, minimum: 1, maximum: 50000000, default: 400000}}
+        - {name: bin, in: query, schema: {type: integer, minimum: 1, maximum: 120, default: 15}}
+        - {name: seed, in: query, schema: {type: integer, minimum: 0, default: 20260101}}
+      responses:
+        "200":
+          description: Гістограма
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Histogram"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          description: Некоректний параметр
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Уже виконується стільки розрахунків, скільки дозволено
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/forecasts/no-shows:
+    post:
+      tags: [forecast]
+      operationId: forecastNoShows
+      summary: Прогноз неявок на тренування методом Монте-Карло
+      description: |
+        Розклад береться з Web-частини (таблиця `gym_class`, лише читання): тренування, що ще не почалися
+        і не скасовані, у межах `horizon_days`. Кожен записаний не приходить із ймовірністю
+        `no_show_probability` незалежно від інших. Результат не залежить від кількості процесів:
+        випадкові числа прив'язані до блоку вибірок, а не до процесу. У відповіді поруч із оцінкою
+        стоять точні значення біноміального розподілу.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoShowRequest"
+            examples:
+              normal:
+                value: {samples: 20000, no_show_probability: 0.12, workers: 4, horizon_days: 7}
+      responses:
+        "200":
+          description: Прогноз
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoShowForecast"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: У межах горизонту немає тренувань
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Тіло не відповідає схемі
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Уже виконується стільки розрахунків, скільки дозволено
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     apiToken:
@@ -367,6 +581,161 @@ components:
           description: Застосованих виходів
         invariant_ok:
           type: boolean
+    ComputeRequest:
+      type: object
+      required: [a, b, n, workers]
+      additionalProperties: false
+      properties:
+        a: {type: number, minimum: 0, maximum: 16, description: "Початок проміжку, години від 7:00"}
+        b: {type: number, minimum: 0, maximum: 16, description: "Кінець проміжку, a < b"}
+        n: {type: integer, minimum: 1, description: "Кількість частин поділу проміжку; для Сімпсона парна"}
+        workers: {type: integer, enum: [1, 2, 4]}
+        method: {type: string, enum: [midpoint, trapezoid, simpson], default: midpoint}
+        order: {type: string, enum: [naive, pairwise, kahan], default: pairwise, description: "Порядок сумування: послідовне, попарне, Кехена"}
+        mode: {type: string, enum: [local, lock, none], default: local, description: "Локальні суми частин, одна спільна сума з блокуванням, без блокування"}
+        distribution: {type: string, enum: [static, dynamic], default: static, description: "Одна частина на процес або багато менших, які процеси беруть по черзі"}
+        portion: {type: integer, minimum: 1, maximum: 1000000, default: 4096, description: "Вузлів між двома поглядами на сигнал скасування"}
+        skew: {type: integer, minimum: 0, maximum: 64, default: 0, description: "Для досліду: вартість вузла зростає вздовж проміжку"}
+        richardson: {type: boolean, default: false, description: "Додатково порахувати для 2n і екстраполювати за Річардсоном"}
+        async: {type: boolean, default: false}
+    ComputeResult:
+      type: object
+      required: [value, reference, error, tolerance, within_tolerance, wall_s, workers]
+      properties:
+        value: {type: number, description: "Відвідувачів за проміжок"}
+        reference: {type: number, description: "F(b) − F(a)"}
+        error: {type: number, description: "Відносна похибка |value − reference| / |reference|"}
+        abs_error: {type: number}
+        tolerance: {type: number, description: "Допустима відносна похибка: межа методу плюс межа округлення"}
+        within_tolerance: {type: boolean}
+        method_error_bound: {type: number}
+        rounding_error_bound: {type: number}
+        wall_s: {type: number, description: "Від прийняття запиту до готової відповіді, с"}
+        workers: {type: integer}
+        n: {type: integer}
+        method: {type: string}
+        order: {type: string}
+        mode: {type: string}
+        distribution: {type: string}
+        phases:
+          type: object
+          description: "start_s — запуск процесів, compute_s — обчислення, collect_s — повернення сум і завершення процесів, merge_s — об'єднання"
+          additionalProperties: {type: number}
+        busy:
+          type: array
+          items:
+            type: object
+            properties:
+              worker: {type: integer}
+              chunks: {type: integer}
+              busy_s: {type: number}
+        lost_sum:
+          type: [number, "null"]
+          description: "Скільки втратила спільна сума порівняно з локальними (для lock і none)"
+        richardson:
+          type: object
+          description: "Лише з richardson: true"
+          properties:
+            value: {type: number}
+            error: {type: number}
+            order: {type: integer}
+            n: {type: array, items: {type: integer}}
+            values: {type: array, items: {type: number}}
+            errors: {type: array, items: {type: number}}
+    ComputeJob:
+      type: object
+      required: [id, state, active_parts, result]
+      properties:
+        id: {type: string}
+        state: {type: string, enum: [running, done, cancelled, failed]}
+        active_parts: {type: integer, description: "Скільки частин ще обчислюється; після скасування — до нуля"}
+        result:
+          oneOf:
+            - $ref: "#/components/schemas/ComputeResult"
+            - type: "null"
+          description: "Немає, поки розрахунок іде, і після скасування"
+        error: {type: [string, "null"]}
+    Histogram:
+      type: object
+      required: [histogram, total, minutes_sum, workers, wall_s]
+      properties:
+        source: {type: string}
+        n: {type: integer}
+        bin_minutes: {type: integer}
+        workers: {type: integer}
+        histogram:
+          type: array
+          items:
+            type: object
+            required: [from, to, count]
+            properties:
+              from: {type: integer}
+              to: {type: integer}
+              count: {type: integer}
+        total: {type: integer}
+        minutes_sum: {type: integer}
+        wall_s: {type: number}
+        phases:
+          type: object
+          additionalProperties: {type: number}
+    NoShowRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        samples: {type: integer, minimum: 1, maximum: 50000000, default: 20000}
+        no_show_probability: {type: number, exclusiveMinimum: 0, exclusiveMaximum: 1, default: 0.12}
+        workers: {type: integer, enum: [1, 2, 4], default: 4}
+        horizon_days: {type: integer, minimum: 1, maximum: 60, default: 7}
+        seed: {type: integer, minimum: 0, default: 20260101}
+        basis: {type: string, enum: [capacity, enrolled], default: capacity, description: "Скільки записано на тренування: його місткість чи поточна кількість записаних"}
+    NoShowForecast:
+      type: object
+      required: [classes, total, samples, workers, wall_s]
+      properties:
+        no_show_probability: {type: number}
+        samples: {type: integer}
+        seed: {type: integer}
+        workers: {type: integer}
+        classes:
+          type: array
+          items:
+            type: object
+            required: [class_id, title, starts_at, capacity, bookings, no_shows, free_place]
+            properties:
+              class_id: {type: string}
+              title: {type: string}
+              starts_at: {type: string, format: date-time}
+              capacity: {type: integer}
+              bookings: {type: integer}
+              no_shows:
+                type: object
+                required: [mean, stderr, exact_mean, error, exact_stderr]
+                properties:
+                  mean: {type: number}
+                  stderr: {type: number}
+                  exact_mean: {type: number}
+                  error: {type: number}
+                  exact_stderr: {type: number}
+              free_place:
+                type: object
+                description: "Ймовірність, що звільниться принаймні одне місце"
+                required: [estimate, exact]
+                properties:
+                  estimate: {type: number}
+                  exact: {type: number}
+        total:
+          type: object
+          required: [mean, stderr, exact_mean, error, exact_stderr]
+          properties:
+            mean: {type: number}
+            stderr: {type: number}
+            exact_mean: {type: number}
+            error: {type: number}
+            exact_stderr: {type: number}
+        wall_s: {type: number}
+        phases:
+          type: object
+          additionalProperties: {type: number}
   responses:
     BadRequest:
       description: Некоректний запит

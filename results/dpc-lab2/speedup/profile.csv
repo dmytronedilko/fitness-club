@@ -1,0 +1,9 @@
+where,share_of_part_time,samples
+terms integral.py:202,0.7822286962855062,3222
+pairwise_sum integral.py:123,0.06773488710852149,279
+pairwise_sum integral.py:120,0.06433600388443797,265
+kernel integrate.py:40,0.05972323379461034,246
+pairwise_sum integral.py:119,0.019422189851905802,80
+pairwise_sum integral.py:117,0.0019422189851905803,8
+pairwise_sum integral.py:122,0.0019422189851905803,8
+pairwise_sum integral.py:114,0.0007283321194464676,3

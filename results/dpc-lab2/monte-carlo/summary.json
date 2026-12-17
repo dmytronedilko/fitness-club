@@ -1,0 +1,63 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:47:36+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.9,
+      3.4,
+      2.7
+    ],
+    "other_running_containers": 0
+  },
+  "slopes": {
+    "monte_carlo": -0.5449720885063055,
+    "midpoint": -2.000002612609954
+  },
+  "schedule": [
+    {
+      "class_id": "class-yoga",
+      "title": "Йога",
+      "capacity": 1000,
+      "mean": 119.979016,
+      "exact": 120.0,
+      "free_place": 1.0,
+      "free_place_exact": 1.0
+    },
+    {
+      "class_id": "class-one",
+      "title": "Персональна розтяжка",
+      "capacity": 1,
+      "mean": 0.119706,
+      "exact": 0.12,
+      "free_place": 0.119706,
+      "free_place_exact": 0.12
+    },
+    {
+      "class_id": "class-crossfit",
+      "title": "Кросфіт",
+      "capacity": 12,
+      "mean": 1.438507,
+      "exact": 1.44,
+      "free_place": 0.784652,
+      "free_place_exact": 0.7843288441783189
+    },
+    {
+      "class_id": "class-stretching",
+      "title": "Стретчинг",
+      "capacity": 15,
+      "mean": 1.799727,
+      "exact": 1.7999999999999998,
+      "free_place": 0.852587,
+      "free_place_exact": 0.8530261460998874
+    }
+  ],
+  "checks": {
+    "estimates_within_4_standard_errors": true,
+    "same_answer_for_1_2_4_processes": true,
+    "monte_carlo_error_falls_as_n_to_minus_half": true,
+    "midpoint_error_falls_as_n_to_minus_two": true,
+    "midpoint_wins_at_the_largest_n": true
+  },
+  "passed": true
+}

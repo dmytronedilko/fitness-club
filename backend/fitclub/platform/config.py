@@ -76,6 +76,14 @@ IN_FLIGHT_LIMIT = _int("IN_FLIGHT_LIMIT", 8)
 RECEIVER_DELAY_MS = _int("RECEIVER_DELAY_MS", 0)
 FENCING = os.environ.get("FENCING", "on") == "on"
 
+# Parallel computations of the role compute (DPC lab 2).
+FORECAST_BASE = _float("FORECAST_BASE", 30.0)  # A of λ(t): visitors per hour at the opening and the closing
+FORECAST_PEAK = _float("FORECAST_PEAK", 90.0)  # B of λ(t): the extra at the busiest hour
+COMPUTE_START_METHOD = os.environ.get("COMPUTE_START_METHOD", "forkserver")  # forkserver | spawn | fork
+COMPUTE_MAX_JOBS = _int("COMPUTE_MAX_JOBS", 2)  # computations at the same time; more get 429
+COMPUTE_MAX_N = _int("COMPUTE_MAX_N", 400_000_000)
+COMPUTE_JOB_HISTORY = _int("COMPUTE_JOB_HISTORY", 200)  # finished computations kept for GET /v1/compute/{id}
+
 PROBLEM_BASE = os.environ.get("PROBLEM_BASE", "https://fitclub.example/problems/")
 
 FAULTS = os.environ.get("FAULTS", "off") == "on"

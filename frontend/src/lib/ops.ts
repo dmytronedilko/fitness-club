@@ -6,6 +6,9 @@ type Schemas = components["schemas"];
 export type Entry = Schemas["Entry"];
 export type ClubLoad = Schemas["ClubLoad"];
 export type Direction = Schemas["Direction"];
+export type ComputeJob = Schemas["ComputeJob"];
+export type Histogram = Schemas["Histogram"];
+export type NoShowForecast = Schemas["NoShowForecast"];
 
 const FINAL = new Set<Entry["state"]>(["done", "rejected", "failed"]);
 
@@ -58,7 +61,16 @@ export function createOps(
     return (await response.json()) as T;
   }
 
+  const post = <T>(path: string, body: unknown) =>
+    request<T>(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
   return {
+    /** Visits of the interval [a; b] of the day, hours from 7:00: the integral of the intensity of visitors. */
+    forecast: (a: number, b: number) => post<ComputeJob>("/forecast", { a, b }),
+    /** Stays in the club by 15-minute bins: the real ones from the ledger, or the model. */
+    stays: (source: "ledger" | "generated") => request<Histogram>(`/histogram?source=${source}`),
+    /** No-shows of the classes of the next `days` days, by Monte Carlo. */
+    noShows: (days: number) => post<NoShowForecast>("/no-shows", { horizon_days: days }),
     clubLoad: (clubId: string) => request<ClubLoad>(`/club-load/${encodeURIComponent(clubId)}`),
     /**
      * Sends one pass and follows it to its final state. `onState` sees every answer on the way.

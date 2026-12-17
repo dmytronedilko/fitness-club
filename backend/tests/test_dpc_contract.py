@@ -44,3 +44,23 @@ def test_roles_for_the_check_of_the_course():
     assert paths["/v1/entries"]["post"]["x-course"] == "receiver"
     assert paths["/v1/entries/{id}"]["get"]["x-course"] == "request-state"
     assert paths["/v1/club-load/{club_id}"]["get"]["x-course"] == "resource-state"
+
+
+def test_the_same_fields_of_the_forecast_bodies():
+    from fitclub.compute import forecast
+
+    request_fields = {field.alias or name for name, field in forecast.ComputeRequest.model_fields.items()}
+    assert set(CONTRACT["components"]["schemas"]["ComputeRequest"]["properties"]) == request_fields
+    assert set(CONTRACT["components"]["schemas"]["ComputeJob"]["properties"]) == set(forecast.ComputeJob.model_fields)
+    assert set(CONTRACT["components"]["schemas"]["NoShowRequest"]["properties"]) == set(
+        forecast.NoShowRequest.model_fields
+    )
+
+
+def test_compute_examples_are_valid_requests():
+    from fitclub.compute import forecast
+
+    content = CONTRACT["paths"]["/v1/compute"]["post"]["requestBody"]["content"]["application/json"]["examples"]
+    assert {"normal", "asynchronous"} <= set(content)
+    for example in content.values():
+        forecast.ComputeRequest.model_validate(example["value"])

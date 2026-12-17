@@ -119,6 +119,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Кількість відвідувань за день — інтеграл інтенсивності λ(t) у кількох процесах
+         * @description λ(t) = A + B·sin²(πt/16), t — години від 7:00 на проміжку [0; 16], відвідувачів за годину;
+         *     еталон — F(b) − F(a), де F(t) = (A + B/2)·t − (4B/π)·sin(πt/8). Проміжок ділиться на `n` частин
+         *     без пропусків і перекриття, між `workers` процесів, кожен повертає локальну суму.
+         *     `error` — відносна похибка, `tolerance` — допустима відносна похибка цього запиту
+         *     (межа методу плюс межа округлення). Без `async` відповідь 200 містить результат;
+         *     з `async: true` відповідь 202, стан і результат читають за `Location`.
+         */
+        post: operations["startCompute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/compute/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Стан і результат розрахунку
+         * @description `active_parts` — скільки процесів-частин ще працює; після скасування це число спадає до нуля.
+         */
+        get: operations["getCompute"];
+        put?: never;
+        post?: never;
+        /**
+         * Скасувати розрахунок
+         * @description Частини дивляться на сигнал скасування між порціями вузлів і завершуються; результат не видається.
+         *     Для вже завершеного розрахунку відповідь та сама, що й у GET.
+         */
+        delete: operations["cancelCompute"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Гістограма тривалості перебування в клубі, у хвилинах
+         * @description Кожен процес будує свій словник «інтервал → кількість», наприкінці словники об'єднуються;
+         *     результат збігається з послідовним обчисленням точно. Джерело `generated` — детермінована
+         *     модель тривалостей за (`seed`, номер візиту), `ledger` — справжні відвідування з журналу.
+         */
+        get: operations["getHistogram"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/forecasts/no-shows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Прогноз неявок на тренування методом Монте-Карло
+         * @description Розклад береться з Web-частини (таблиця `gym_class`, лише читання): тренування, що ще не почалися
+         *     і не скасовані, у межах `horizon_days`. Кожен записаний не приходить із ймовірністю
+         *     `no_show_probability` незалежно від інших. Результат не залежить від кількості процесів:
+         *     випадкові числа прив'язані до блоку вибірок, а не до процесу. У відповіді поруч із оцінкою
+         *     стоять точні значення біноміального розподілу.
+         */
+        post: operations["forecastNoShows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -184,6 +282,183 @@ export interface components {
             /** @description Застосованих виходів */
             left: number;
             invariant_ok: boolean;
+        };
+        ComputeRequest: {
+            /** @description Початок проміжку, години від 7:00 */
+            a: number;
+            /** @description Кінець проміжку, a < b */
+            b: number;
+            /** @description Кількість частин поділу проміжку; для Сімпсона парна */
+            n: number;
+            /** @enum {integer} */
+            workers: 1 | 2 | 4;
+            /**
+             * @default midpoint
+             * @enum {string}
+             */
+            method: "midpoint" | "trapezoid" | "simpson";
+            /**
+             * @description Порядок сумування: послідовне, попарне, Кехена
+             * @default pairwise
+             * @enum {string}
+             */
+            order: "naive" | "pairwise" | "kahan";
+            /**
+             * @description Локальні суми частин, одна спільна сума з блокуванням, без блокування
+             * @default local
+             * @enum {string}
+             */
+            mode: "local" | "lock" | "none";
+            /**
+             * @description Одна частина на процес або багато менших, які процеси беруть по черзі
+             * @default static
+             * @enum {string}
+             */
+            distribution: "static" | "dynamic";
+            /**
+             * @description Вузлів між двома поглядами на сигнал скасування
+             * @default 4096
+             */
+            portion: number;
+            /**
+             * @description Для досліду: вартість вузла зростає вздовж проміжку
+             * @default 0
+             */
+            skew: number;
+            /**
+             * @description Додатково порахувати для 2n і екстраполювати за Річардсоном
+             * @default false
+             */
+            richardson: boolean;
+            /** @default false */
+            async: boolean;
+        };
+        ComputeResult: {
+            /** @description Відвідувачів за проміжок */
+            value: number;
+            /** @description F(b) − F(a) */
+            reference: number;
+            /** @description Відносна похибка |value − reference| / |reference| */
+            error: number;
+            abs_error?: number;
+            /** @description Допустима відносна похибка: межа методу плюс межа округлення */
+            tolerance: number;
+            within_tolerance: boolean;
+            method_error_bound?: number;
+            rounding_error_bound?: number;
+            /** @description Від прийняття запиту до готової відповіді, с */
+            wall_s: number;
+            workers: number;
+            n?: number;
+            method?: string;
+            order?: string;
+            mode?: string;
+            distribution?: string;
+            /** @description start_s — запуск процесів, compute_s — обчислення, collect_s — повернення сум і завершення процесів, merge_s — об'єднання */
+            phases?: {
+                [key: string]: number;
+            };
+            busy?: {
+                worker?: number;
+                chunks?: number;
+                busy_s?: number;
+            }[];
+            /** @description Скільки втратила спільна сума порівняно з локальними (для lock і none) */
+            lost_sum?: number | null;
+            /** @description Лише з richardson: true */
+            richardson?: {
+                value?: number;
+                error?: number;
+                order?: number;
+                n?: number[];
+                values?: number[];
+                errors?: number[];
+            };
+        };
+        ComputeJob: {
+            id: string;
+            /** @enum {string} */
+            state: "running" | "done" | "cancelled" | "failed";
+            /** @description Скільки частин ще обчислюється; після скасування — до нуля */
+            active_parts: number;
+            /** @description Немає, поки розрахунок іде, і після скасування */
+            result: components["schemas"]["ComputeResult"] | null;
+            error?: string | null;
+        };
+        Histogram: {
+            source?: string;
+            n?: number;
+            bin_minutes?: number;
+            workers: number;
+            histogram: {
+                from: number;
+                to: number;
+                count: number;
+            }[];
+            total: number;
+            minutes_sum: number;
+            wall_s: number;
+            phases?: {
+                [key: string]: number;
+            };
+        };
+        NoShowRequest: {
+            /** @default 20000 */
+            samples: number;
+            /** @default 0.12 */
+            no_show_probability: number;
+            /**
+             * @default 4
+             * @enum {integer}
+             */
+            workers: 1 | 2 | 4;
+            /** @default 7 */
+            horizon_days: number;
+            /** @default 20260101 */
+            seed: number;
+            /**
+             * @description Скільки записано на тренування: його місткість чи поточна кількість записаних
+             * @default capacity
+             * @enum {string}
+             */
+            basis: "capacity" | "enrolled";
+        };
+        NoShowForecast: {
+            no_show_probability?: number;
+            samples: number;
+            seed?: number;
+            workers: number;
+            classes: {
+                class_id: string;
+                title: string;
+                /** Format: date-time */
+                starts_at: string;
+                capacity: number;
+                bookings: number;
+                no_shows: {
+                    mean: number;
+                    stderr: number;
+                    exact_mean: number;
+                    error: number;
+                    exact_stderr: number;
+                };
+                /** @description Ймовірність, що звільниться принаймні одне місце */
+                free_place: {
+                    estimate: number;
+                    exact: number;
+                };
+            }[];
+            total: {
+                mean: number;
+                stderr: number;
+                exact_mean: number;
+                error: number;
+                exact_stderr: number;
+            };
+            wall_s: number;
+            phases?: {
+                [key: string]: number;
+            };
         };
     };
     responses: {
@@ -438,6 +713,214 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    startCompute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ComputeRequest"];
+            };
+        };
+        responses: {
+            /** @description Розрахунок завершено (або скасовано, якщо його скасували, поки запит чекав) */
+            200: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeJob"];
+                };
+            };
+            /** @description Розрахунок прийнято (`async: true`) */
+            202: {
+                headers: {
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeJob"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Тіло не відповідає схемі, a ≥ b, n завелике або непарне для Сімпсона */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Уже виконується стільки розрахунків, скільки дозволено (`COMPUTE_MAX_JOBS`) */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getCompute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    cancelCompute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Скасування прийнято */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeJob"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getHistogram: {
+        parameters: {
+            query?: {
+                workers?: 1 | 2 | 4;
+                source?: "generated" | "ledger";
+                n?: number;
+                bin?: number;
+                seed?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Гістограма */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Histogram"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Некоректний параметр */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Уже виконується стільки розрахунків, скільки дозволено */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    forecastNoShows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["NoShowRequest"];
+            };
+        };
+        responses: {
+            /** @description Прогноз */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoShowForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description У межах горизонту немає тренувань */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Тіло не відповідає схемі */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Уже виконується стільки розрахунків, скільки дозволено */
+            429: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             500: components["responses"]["InternalError"];
         };
     };

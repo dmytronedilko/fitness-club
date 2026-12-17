@@ -29,6 +29,15 @@ EXPERIMENTS = [
     ("dpc-lab1/shutdown", "dpc_lab1/shutdown.py"),
     ("dpc-lab1/little", "dpc_lab1/little.py"),
     ("dpc-lab1/models", "dpc_lab1/models.py"),
+    ("dpc-lab2/accuracy", "dpc_lab2/accuracy.py"),
+    ("dpc-lab2/speedup", "dpc_lab2/speedup.py"),
+    ("dpc-lab2/shared-sum", "dpc_lab2/shared_sum.py"),
+    ("dpc-lab2/summation", "dpc_lab2/summation.py"),
+    ("dpc-lab2/distribution", "dpc_lab2/distribution.py"),
+    ("dpc-lab2/richardson", "dpc_lab2/richardson.py"),
+    ("dpc-lab2/monte-carlo", "dpc_lab2/monte_carlo.py"),
+    ("dpc-lab2/histogram", "dpc_lab2/histogram.py"),
+    ("dpc-lab2/cancel", "dpc_lab2/cancel.py"),
 ]
 
 

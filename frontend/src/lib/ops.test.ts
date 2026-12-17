@@ -68,3 +68,20 @@ test("every final state has a sentence", () => {
   assert.match(describe(entry("rejected", "club-full")), /зал заповнений/);
   assert.match(describe(entry("failed", "service-restarted")), /перезапускався/);
 });
+
+test("the forecast routes go through the handlers of this application", async () => {
+  const calls: { path: string; method?: string; body?: string }[] = [];
+  const ops = createOps(async (input, init) => {
+    calls.push({ path: String(input), method: init?.method, body: init?.body as string | undefined });
+    return json({ id: "j1", state: "done", active_parts: 0, result: null });
+  });
+  await ops.forecast(0, 16);
+  await ops.stays("ledger");
+  await ops.noShows(30);
+  assert.deepEqual(
+    calls.map((c) => [c.method ?? "GET", c.path]),
+    [["POST", "/api/ops/forecast"], ["GET", "/api/ops/histogram?source=ledger"], ["POST", "/api/ops/no-shows"]],
+  );
+  assert.deepEqual(JSON.parse(calls[0].body!), { a: 0, b: 16 });
+  assert.deepEqual(JSON.parse(calls[2].body!), { horizon_days: 30 });
+});

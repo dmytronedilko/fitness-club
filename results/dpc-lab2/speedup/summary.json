@@ -1,0 +1,134 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:43:54+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.6,
+      2.7,
+      2.3
+    ],
+    "other_running_containers": 0
+  },
+  "cpu": {
+    "cpu": "Apple M4",
+    "physical_cores": 10,
+    "performance_cores": 4,
+    "efficiency_cores": 6
+  },
+  "n": 20000000,
+  "rounds": 7,
+  "speedup": [
+    {
+      "workers": 1,
+      "runs": 7,
+      "median_s": 1.9542786260000184,
+      "min_max_s": "1.944–2.046",
+      "speedup": 1.0,
+      "efficiency": 1.0,
+      "start_s": 0.003634540999996716,
+      "compute_s": 1.949132292999991,
+      "collect_and_merge_s": 0.00044579199999361663,
+      "busiest_part_s": 1.949132292999991,
+      "least_busy_part_s": 1.949132292999991
+    },
+    {
+      "workers": 2,
+      "runs": 7,
+      "median_s": 1.067623334000018,
+      "min_max_s": "1.046–1.111",
+      "speedup": 1.830494485988806,
+      "efficiency": 0.915247242994403,
+      "start_s": 0.0038908750000246073,
+      "compute_s": 1.0621633339999903,
+      "collect_and_merge_s": 0.00036287399996126624,
+      "busiest_part_s": 1.0617327090000117,
+      "least_busy_part_s": 1.032941792000031
+    },
+    {
+      "workers": 4,
+      "runs": 7,
+      "median_s": 0.638214583999968,
+      "min_max_s": "0.617–0.704",
+      "speedup": 3.0621027394136084,
+      "efficiency": 0.7655256848534021,
+      "start_s": 0.004089625000005981,
+      "compute_s": 0.6327955419999967,
+      "collect_and_merge_s": 0.0003390420000641825,
+      "busiest_part_s": 0.6327955419999967,
+      "least_busy_part_s": 0.5925031669999612
+    }
+  ],
+  "profile": {
+    "samples_by_role": {
+      "part process": 4119,
+      "forkserver": 16
+    },
+    "top": [
+      {
+        "where": "terms integral.py:202",
+        "share_of_part_time": 0.7822286962855062,
+        "samples": 3222
+      },
+      {
+        "where": "pairwise_sum integral.py:123",
+        "share_of_part_time": 0.06773488710852149,
+        "samples": 279
+      },
+      {
+        "where": "pairwise_sum integral.py:120",
+        "share_of_part_time": 0.06433600388443797,
+        "samples": 265
+      },
+      {
+        "where": "kernel integrate.py:40",
+        "share_of_part_time": 0.05972323379461034,
+        "samples": 246
+      },
+      {
+        "where": "pairwise_sum integral.py:119",
+        "share_of_part_time": 0.019422189851905802,
+        "samples": 80
+      },
+      {
+        "where": "pairwise_sum integral.py:117",
+        "share_of_part_time": 0.0019422189851905803,
+        "samples": 8
+      },
+      {
+        "where": "pairwise_sum integral.py:122",
+        "share_of_part_time": 0.0019422189851905803,
+        "samples": 8
+      },
+      {
+        "where": "pairwise_sum integral.py:114",
+        "share_of_part_time": 0.0007283321194464676,
+        "samples": 3
+      }
+    ]
+  },
+  "control": [
+    {
+      "concurrent_requests": 1,
+      "median_wall_s_of_one": 2.067506375999983,
+      "min_max_s": "1.924–2.137",
+      "slowdown": 1.0,
+      "efficiency_of_the_cores": 1.0
+    },
+    {
+      "concurrent_requests": 2,
+      "median_wall_s_of_one": 2.21430737649996,
+      "min_max_s": "2.139–2.246",
+      "slowdown": 1.0710038925171266,
+      "efficiency_of_the_cores": 0.9337034225428912
+    },
+    {
+      "concurrent_requests": 4,
+      "median_wall_s_of_one": 2.669208251499981,
+      "min_max_s": "2.510–2.790",
+      "slowdown": 1.291027820994736,
+      "efficiency_of_the_cores": 0.7745766464037164
+    }
+  ],
+  "passed": true
+}

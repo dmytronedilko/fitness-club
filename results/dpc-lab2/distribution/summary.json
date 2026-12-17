@@ -1,0 +1,58 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:46:16+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.2,
+      3.0,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "n": 4000000,
+  "table": [
+    {
+      "skew": 0,
+      "distribution": "static",
+      "median_s": 0.13645525000004,
+      "min_max_s": "0.133–0.139",
+      "speedup": 2.8499556960971013,
+      "efficiency": 0.7124889240242753,
+      "median_imbalance": 1.031754254958168
+    },
+    {
+      "skew": 0,
+      "distribution": "dynamic",
+      "median_s": 0.136332083999946,
+      "min_max_s": "0.131–0.143",
+      "speedup": 2.8525304212332148,
+      "efficiency": 0.7131326053083037,
+      "median_imbalance": 1.0161586692504847
+    },
+    {
+      "skew": 8,
+      "distribution": "static",
+      "median_s": 0.5575421260000439,
+      "min_max_s": "0.513–0.599",
+      "speedup": 2.1586690993820086,
+      "efficiency": 0.5396672748455021,
+      "median_imbalance": 1.4341984468813223
+    },
+    {
+      "skew": 8,
+      "distribution": "dynamic",
+      "median_s": 0.4143122079999557,
+      "min_max_s": "0.404–0.434",
+      "speedup": 2.904932405467941,
+      "efficiency": 0.7262331013669853,
+      "median_imbalance": 1.0252810194536242
+    }
+  ],
+  "checks": {
+    "all_within_tolerance": true,
+    "dynamic_beats_static_on_uneven_parts": true,
+    "static_is_unbalanced_on_uneven_parts": true
+  },
+  "passed": true
+}

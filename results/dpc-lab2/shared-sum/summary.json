@@ -1,0 +1,21 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:45:55+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.2,
+      2.9,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "n": 1000000,
+  "workers": 4,
+  "checks": {
+    "protected_modes_equal_the_reference": true,
+    "no_lock_loses_updates_at_small_portions": true,
+    "no_lock_misses_the_tolerance_at_portion_1": true
+  },
+  "passed": true
+}

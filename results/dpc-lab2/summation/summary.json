@@ -1,0 +1,19 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-17T20:46:05+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.3,
+      3.0,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "checks": {
+    "all_within_the_rounding_bound": true,
+    "kahan_and_pairwise_beat_naive_on_the_made_up_terms": true,
+    "naive_error_is_the_largest_at_the_largest_n": true
+  },
+  "passed": true
+}

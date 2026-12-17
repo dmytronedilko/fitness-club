@@ -29,7 +29,7 @@ web:
 dpc:
   openapi: contracts/dpc.openapi.yaml
   base: http://localhost:8000
-  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4]
+  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6]
   resource:
     path: /v1/club-load/club-center
     ok_field: invariant_ok
@@ -37,6 +37,17 @@ dpc:
     - queue_length
     - in_flight
     - rejected
+  # Lab 2: tolerance, n for the speed-up, modes of the shared sum, the field that makes the call asynchronous
+  compute:
+    tolerance: 1.0e-6
+    bench_n: 20000000
+    modes:
+      param: mode
+      values: [none, lock, local]
+    async_body:
+      async: true
+  histogram:
+    field: histogram
   services:
     api: compute
     spark-worker-1: spark-worker-1

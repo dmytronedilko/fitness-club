@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ProblemView } from "@/components/problem";
+import { NoShows, StaysHistogram, VisitsForecast } from "@/components/forecasts";
 import { StaffOnly } from "@/components/user";
 import { ApiError } from "@/lib/client";
 import { DEMO_CLUBS, ops, type ClubLoad } from "@/lib/ops";
@@ -74,6 +75,9 @@ function Admin() {
         </ul>
       )}
       <p className="muted small">Оновлюється кожні {REFRESH_MS / 1000} с. Дані веде частина DPC (процес compute).</p>
+      <VisitsForecast />
+      <StaysHistogram />
+      <NoShows />
     </>
   );
 }
