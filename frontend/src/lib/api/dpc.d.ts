@@ -55,6 +55,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Прийняти прохід через турнікет в обмежену чергу
+         * @description Відповідь 202 надходить до початку перевірки абонемента. Далі запит проходить стани
+         *     `queued → processing → done | rejected | failed`; стан читають за адресою з `Location`.
+         *     Час події — ISO 8601 у UTC з позначкою `Z`, точність до мілісекунд.
+         */
+        post: operations["createEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/entries/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Стан запиту на прохід
+         * @description Перша відповідь із кінцевим станом фіксує позначку видачі результату. `timings` — `null`
+         *     для запиту, який приймав інший запуск процесу.
+         */
+        get: operations["getEntry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/club-load/{club_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Заповненість залу
+         * @description Інваріант: `0 ≤ inside ≤ capacity` та `inside = admitted − left`, де `admitted` і `left`
+         *     пораховані за журналом застосованих проходів у тому самому знімку бази.
+         */
+        get: operations["getClubLoad"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -67,8 +131,90 @@ export interface components {
             detail?: string;
             instance?: string;
         };
+        /** @enum {string} */
+        RequestState: "queued" | "processing" | "done" | "rejected" | "failed";
+        /** @enum {string} */
+        Direction: "in" | "out";
+        EntryCreate: {
+            /** @description Ідентифікатор проходу від турнікета; латинські літери, цифри, `_` і `-` */
+            entry_id: string;
+            member_id: string;
+            club_id: string;
+            /**
+             * Format: date-time
+             * @description Момент проходу, ISO 8601 із позначкою часового поясу; зберігається в UTC
+             */
+            event_time: string;
+            /** @default in */
+            direction: components["schemas"]["Direction"];
+        };
+        EntryAccepted: {
+            id: string;
+            state: components["schemas"]["RequestState"];
+        };
+        Entry: {
+            id: string;
+            member_id: string;
+            club_id: string;
+            direction: components["schemas"]["Direction"];
+            /** Format: date-time */
+            event_time: string;
+            state: components["schemas"]["RequestState"];
+            /**
+             * @description Для `rejected` — `unknown-member`, `no-visits-left`, `club-full`, `club-empty`;
+             *     для `failed` — `processing-error`, `service-restarted`
+             */
+            reason: string | null;
+            timings: components["schemas"]["EntryTimings"] | null;
+        };
+        /** @description Інтервали одного запиту за монотонним годинником процесу, мілісекунди */
+        EntryTimings: {
+            queue_wait_ms: number | null;
+            processing_ms: number | null;
+            total_ms: number | null;
+            /** @description Від кінцевого стану до першого GET, який його повернув */
+            delivery_wait_ms: number | null;
+        };
+        ClubLoad: {
+            club_id: string;
+            capacity: number;
+            inside: number;
+            /** @description Застосованих входів */
+            admitted: number;
+            /** @description Застосованих виходів */
+            left: number;
+            invariant_ok: boolean;
+        };
     };
     responses: {
+        /** @description Некоректний запит */
+        BadRequest: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Потрібен токен API */
+        Unauthorized: {
+            headers: {
+                "WWW-Authenticate"?: string;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Не знайдено */
+        NotFound: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Непередбачена помилка */
         InternalError: {
             headers: {
@@ -131,8 +277,21 @@ export interface operations {
                             p95?: number | null;
                             p99?: number | null;
                         };
+                        /** @description Запити області, які зараз обробляють виконавці */
                         in_flight?: number;
+                        /** @description Запити області, які чекають у черзі */
                         queue_length?: number;
+                        /** @description Запити зі станом `rejected` (відхилені за предметним правилом) */
+                        rejected?: number;
+                        /** @description Звернення, не прийняті через повну чергу (429) */
+                        refused?: number;
+                        done?: number;
+                        failed?: number;
+                        /** @description Скільки виконавців пулу зараз живі */
+                        workers?: number;
+                        queue_capacity?: number;
+                        /** @description p50, p95 і p99 чотирьох інтервалів запиту області, з назвою інтервалу та вибірки */
+                        entries?: Record<string, never>;
                         responses?: {
                             [key: string]: number;
                         };
@@ -160,6 +319,125 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    createEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryCreate"];
+            };
+        };
+        responses: {
+            /** @description Прийнято в чергу */
+            202: {
+                headers: {
+                    /** @description Адреса стану запиту */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Запит із таким `entry_id` уже прийнято */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Тіло не відповідає схемі або в цьому клубі немає турнікета */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Черга заповнена; запит не прийнято і ніде не записано */
+            429: {
+                headers: {
+                    /** @description Через скільки секунд повторити */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+            /** @description Сервіс завершує роботу (SIGTERM) і нових запитів не приймає */
+            503: {
+                headers: {
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    getClubLoad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example club-center */
+                club_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Стан ресурсу */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClubLoad"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             500: components["responses"]["InternalError"];
         };
     };

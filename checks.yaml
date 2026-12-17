@@ -28,7 +28,14 @@ web:
 dpc:
   openapi: contracts/dpc.openapi.yaml
   base: http://localhost:8000
-  items: []
+  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4]
+  resource:
+    path: /v1/club-load/club-center
+    ok_field: invariant_ok
+  metrics:
+    - queue_length
+    - in_flight
+    - rejected
   services:
     api: compute
     spark-worker-1: spark-worker-1

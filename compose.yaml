@@ -39,6 +39,10 @@ x-app: &app
     WORKERS: ${WORKERS:-4}
     RESOURCE_MODE: ${RESOURCE_MODE:-locked}
     EXECUTION: ${EXECUTION:-local}
+    WORKER_MODEL: ${WORKER_MODEL:-threads}
+    SLOW_MIN_MS: ${SLOW_MIN_MS:-100}
+    SLOW_MAX_MS: ${SLOW_MAX_MS:-400}
+    RACE_WINDOW_MS: ${RACE_WINDOW_MS:-20}
     IN_FLIGHT_LIMIT: ${IN_FLIGHT_LIMIT:-8}
     RECEIVER_DELAY_MS: ${RECEIVER_DELAY_MS:-0}
     LEASE_TTL_S: ${LEASE_TTL_S:-5}
@@ -222,6 +226,9 @@ services:
       <<: *app-env
       ROLE: compute
       INSTANCE: compute
+      # an accepted pass should wait out a slow database instead of ending as `failed`
+      STATEMENT_TIMEOUT_MS: ${DPC_STATEMENT_TIMEOUT_MS:-30000}
+      POOL_TIMEOUT_S: ${DPC_POOL_TIMEOUT_S:-10}
       # only the client: in a Ray node this variable would break `ray status` and `ray start`
       RAY_ADDRESS: ray://ray-head:10001
     ports:

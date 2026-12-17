@@ -1,0 +1,82 @@
+{
+  "settings": {
+    "QUEUE_CAPACITY": "50",
+    "WORKERS": "4",
+    "SLOW_MIN_MS": "100",
+    "SLOW_MAX_MS": "400"
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:22:18+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.7,
+      9.5,
+      14.8
+    ],
+    "other_running_containers": 0
+  },
+  "accepted_before_signal": 54,
+  "queue_length_at_signal": 50,
+  "in_flight_at_signal": 4,
+  "answers_after_signal": {
+    "503": 17
+  },
+  "retry_after_of_503": [
+    "5"
+  ],
+  "final_states_of_accepted": {
+    "done": 54
+  },
+  "exit_code": 0,
+  "exited_after_s": 4.0,
+  "log": [
+    {
+      "time": "2026-12-17T19:22:17.713+00:00",
+      "instance": "compute",
+      "event": "compute.started",
+      "workers": 4,
+      "queue_capacity": 50,
+      "model": "threads"
+    },
+    {
+      "time": "2026-12-17T19:22:18.742+00:00",
+      "instance": "compute",
+      "event": "compute.draining",
+      "waited_s": 0.4
+    },
+    {
+      "time": "2026-12-17T19:22:19.767+00:00",
+      "instance": "compute",
+      "event": "compute.draining",
+      "waited_s": 1.4
+    },
+    {
+      "time": "2026-12-17T19:22:20.775+00:00",
+      "instance": "compute",
+      "event": "compute.draining",
+      "waited_s": 2.4
+    },
+    {
+      "time": "2026-12-17T19:22:21.791+00:00",
+      "instance": "compute",
+      "event": "compute.draining",
+      "waited_s": 3.4
+    },
+    {
+      "time": "2026-12-17T19:22:22.097+00:00",
+      "instance": "compute",
+      "event": "compute.drained",
+      "took_s": 3.72
+    },
+    {
+      "time": "2026-12-17T19:22:22.204+00:00",
+      "instance": "compute",
+      "event": "compute.stopped",
+      "queued": 0,
+      "processing": 0,
+      "done": 54
+    }
+  ],
+  "passed": true
+}

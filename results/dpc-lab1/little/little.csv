@@ -1,0 +1,4 @@
+target_rate,lambda_per_s,W_s,lambda_W,L_measured,difference_pct,requests_in_window,samples
+4,3.55,0.2648,0.94,0.918,-2.3,355,935
+8,7.71,0.2716,2.094,2.085,-0.4,771,936
+12,11.78,0.3229,3.804,3.775,-0.8,1178,931

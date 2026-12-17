@@ -1,0 +1,70 @@
+{
+  "settings": {
+    "cases (WORKERS, entries)": [
+      [
+        4,
+        400
+      ],
+      [
+        32,
+        1600
+      ]
+    ],
+    "repeats": 3,
+    "slow_call_ms": "100-400"
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:28:41+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      1.7,
+      4.1,
+      10.2
+    ],
+    "other_running_containers": 0
+  },
+  "medians": [
+    {
+      "workers": 4,
+      "model": "threads",
+      "per_second_median": 15.6,
+      "per_second_min": 15.5,
+      "per_second_max": 15.9,
+      "cpu_s_median": 0.87,
+      "os_threads_peak": 13,
+      "failed": 0
+    },
+    {
+      "workers": 4,
+      "model": "async",
+      "per_second_median": 15.8,
+      "per_second_min": 15.5,
+      "per_second_max": 15.8,
+      "cpu_s_median": 1.08,
+      "os_threads_peak": 5,
+      "failed": 0
+    },
+    {
+      "workers": 32,
+      "model": "threads",
+      "per_second_median": 124.7,
+      "per_second_min": 124.0,
+      "per_second_max": 124.8,
+      "cpu_s_median": 2.28,
+      "os_threads_peak": 41,
+      "failed": 0
+    },
+    {
+      "workers": 32,
+      "model": "async",
+      "per_second_median": 122.9,
+      "per_second_min": 122.9,
+      "per_second_max": 126.1,
+      "cpu_s_median": 2.27,
+      "os_threads_peak": 5,
+      "failed": 0
+    }
+  ],
+  "passed": true
+}

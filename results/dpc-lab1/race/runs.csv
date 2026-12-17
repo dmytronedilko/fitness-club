@@ -1,0 +1,11 @@
+mode,run,entries,capacity,inside,admitted,excess,done,rejected,failed,invariant_ok
+unprotected,1,200,10,15,15,5,15,185,0,False
+unprotected,2,200,10,16,16,6,16,184,0,False
+unprotected,3,200,10,16,16,6,16,184,0,False
+unprotected,4,200,10,16,16,6,16,184,0,False
+unprotected,5,200,10,15,15,5,15,185,0,False
+locked,1,200,10,10,10,0,10,190,0,True
+locked,2,200,10,10,10,0,10,190,0,True
+locked,3,200,10,10,10,0,10,190,0,True
+locked,4,200,10,10,10,0,10,190,0,True
+locked,5,200,10,10,10,0,10,190,0,True

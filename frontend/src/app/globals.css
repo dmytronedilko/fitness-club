@@ -145,6 +145,69 @@ fieldset {
   color: #1d5c33;
 }
 
+.kiosk {
+  display: grid;
+  gap: 16px;
+  max-width: 420px;
+}
+
+.kiosk label {
+  display: grid;
+  gap: 4px;
+}
+
+.kiosk .actions button {
+  flex: 1;
+  padding: 18px 12px;
+  font-size: 20px;
+}
+
+.pending {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f1f3f5;
+}
+
+.loads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.load {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.load header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.bar {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.bar span {
+  display: block;
+  height: 100%;
+  background: #1d7a3e;
+}
+
+.bar span.full {
+  background: #9a4a00;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;

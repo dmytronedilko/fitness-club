@@ -1,0 +1,57 @@
+{
+  "settings": {
+    "WORKERS": 4,
+    "QUEUE_CAPACITY": "2000",
+    "slow_call_ms": "100-400",
+    "duration_s": 120,
+    "warmup_s": 20
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:22:23+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.6,
+      9.4,
+      14.8
+    ],
+    "other_running_containers": 0
+  },
+  "rates": [
+    {
+      "target_rate": 4,
+      "lambda_per_s": 3.55,
+      "W_s": 0.2648,
+      "lambda_W": 0.94,
+      "L_measured": 0.918,
+      "difference_pct": -2.3,
+      "requests_in_window": 355,
+      "samples": 935
+    },
+    {
+      "target_rate": 8,
+      "lambda_per_s": 7.71,
+      "W_s": 0.2716,
+      "lambda_W": 2.094,
+      "L_measured": 2.085,
+      "difference_pct": -0.4,
+      "requests_in_window": 771,
+      "samples": 936
+    },
+    {
+      "target_rate": 12,
+      "lambda_per_s": 11.78,
+      "W_s": 0.3229,
+      "lambda_W": 3.804,
+      "L_measured": 3.775,
+      "difference_pct": -0.8,
+      "requests_in_window": 1178,
+      "samples": 931
+    }
+  ],
+  "marks": {
+    "accepted_and_read": 2797,
+    "marks_present_and_ordered": 2797
+  },
+  "passed": true
+}

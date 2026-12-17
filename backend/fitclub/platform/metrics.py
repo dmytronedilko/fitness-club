@@ -25,11 +25,17 @@ _count: Counter[str] = Counter()
 _latencies_ms: deque[float] = deque(maxlen=WINDOW)
 _in_flight = 0
 _gauges: dict[str, Callable[[], float | int]] = {}
+_sections: dict[str, Callable[[], dict[str, object]]] = {}
 _started = time.monotonic()
 
 
 def gauge(name: str, read: Callable[[], float | int]) -> None:
     _gauges[name] = read
+
+
+def section(name: str, read: Callable[[], dict[str, object]]) -> None:
+    """A structured value of the JSON snapshot; it has no place in the Prometheus text."""
+    _sections[name] = read
 
 
 @contextmanager
@@ -78,6 +84,7 @@ def snapshot() -> dict[str, object]:
         "in_flight": current,
         "responses": {str(code): n for code, n in sorted(statuses.items())},
         **{name: read() for name, read in _gauges.items()},
+        **{name: read() for name, read in _sections.items()},
     }
 
 
@@ -87,7 +94,9 @@ def _label(value: object) -> str:
 
 def prometheus() -> str:
     snap = snapshot()
-    lines = [f"uptime_seconds {snap['uptime_s']}", f"in_flight {snap['in_flight']}"]
+    lines = [f"uptime_seconds {snap['uptime_s']}"]
+    if "in_flight" not in _gauges:  # a role may give the name its own meaning
+        lines.append(f"in_flight {snap['in_flight']}")
     for q, value in snap["latency_ms"].items():
         if value is not None:
             lines.append(f'latency_ms{{quantile="{q}"}} {value}')

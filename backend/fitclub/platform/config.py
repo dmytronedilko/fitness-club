@@ -50,6 +50,11 @@ QUEUE_CAPACITY = _int("QUEUE_CAPACITY", 50)
 WORKERS = _int("WORKERS", 4)
 RESOURCE_MODE = os.environ.get("RESOURCE_MODE", "locked")  # locked | unprotected
 EXECUTION = os.environ.get("EXECUTION", "local")  # local | ray
+WORKER_MODEL = os.environ.get("WORKER_MODEL", "threads")  # threads | async
+SLOW_MIN_MS = _int("SLOW_MIN_MS", 100)  # the membership check of the C06 card
+SLOW_MAX_MS = _int("SLOW_MAX_MS", 400)
+RACE_WINDOW_MS = _int("RACE_WINDOW_MS", 20)  # pause between check and write, unprotected mode only
+DRAIN_LINGER_S = _float("DRAIN_LINGER_S", 2.0)  # after SIGTERM keep answering 503 at least this long
 IN_FLIGHT_LIMIT = _int("IN_FLIGHT_LIMIT", 8)
 RECEIVER_DELAY_MS = _int("RECEIVER_DELAY_MS", 0)
 FENCING = os.environ.get("FENCING", "on") == "on"

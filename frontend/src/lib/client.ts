@@ -14,26 +14,40 @@ export class ApiError extends Error {
   readonly title: string;
   readonly detail: string | null;
   readonly requestId: string | null;
+  /** Seconds from the Retry-After header of a 429 or 503, if the server sent one. */
+  readonly retryAfter: number | null;
 
-  constructor(status: number, slug: string, title: string, detail: string | null, requestId: string | null) {
+  constructor(
+    status: number,
+    slug: string,
+    title: string,
+    detail: string | null,
+    requestId: string | null,
+    retryAfter: number | null = null,
+  ) {
     super(title);
     this.status = status;
     this.slug = slug;
     this.title = title;
     this.detail = detail;
     this.requestId = requestId;
+    this.retryAfter = retryAfter;
   }
 }
 
-async function toError(response: Response): Promise<ApiError> {
+export async function toError(response: Response): Promise<ApiError> {
   const requestId = response.headers.get("x-request-id");
+  const seconds = Number.parseInt(response.headers.get("retry-after") ?? "", 10);
+  const retryAfter = Number.isNaN(seconds) ? null : seconds;
   if (response.headers.get("content-type")?.startsWith("application/problem+json")) {
     const problem = (await response.json()) as Partial<Schemas["Problem"]>;
     const slug = problem.type?.split("/").at(-1) ?? "unknown";
-    return new ApiError(response.status, slug, problem.title ?? response.statusText, problem.detail ?? null, requestId);
+    const title = problem.title ?? response.statusText;
+    return new ApiError(response.status, slug, title, problem.detail ?? null, requestId, retryAfter);
   }
   // for example a 502 page made by nginx while no instance answers
-  return new ApiError(response.status, "not-a-problem", response.statusText || "Unexpected answer", null, requestId);
+  const title = response.statusText || "Unexpected answer";
+  return new ApiError(response.status, "not-a-problem", title, null, requestId, retryAfter);
 }
 
 export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) => fetch(...args)) {

@@ -1,0 +1,48 @@
+{
+  "settings": {
+    "QUEUE_CAPACITY": "50",
+    "WORKERS": "4",
+    "SLOW_MIN_MS": "100",
+    "SLOW_MAX_MS": "400"
+  },
+  "clients": 64,
+  "pause_after_429_s": 0.5,
+  "duration_s": 60,
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:20:15+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      6.9,
+      13.2,
+      16.8
+    ],
+    "other_running_containers": 0
+  },
+  "http_statuses": {
+    "202": 995,
+    "429": 7232
+  },
+  "final_states": {
+    "done": 995
+  },
+  "drain_after_load_s": 2.7,
+  "queue_length_after_10s": {
+    "min": 42,
+    "max": 50,
+    "samples": 96
+  },
+  "health": {
+    "samples": 568,
+    "non_200": 0,
+    "p50_ms": 2.1,
+    "p95_ms": 5.4,
+    "p99_ms": 5.8,
+    "max_ms": 7.8
+  },
+  "refusal_429_ms": {
+    "p50": 16.8,
+    "p95": 79.0
+  },
+  "passed": true
+}

@@ -17,12 +17,12 @@ from . import config
 _pool: AsyncConnectionPool | None = None
 
 
-async def open_pool(size: int | None = None) -> None:
+async def open_pool(size: int | None = None, min_size: int | None = None) -> None:
     """Open without waiting for the database: /health must answer even when it is down."""
     global _pool
     _pool = AsyncConnectionPool(
         config.DATABASE_URL,
-        min_size=config.POOL_MIN,
+        min_size=min_size or config.POOL_MIN,
         max_size=size or config.POOL_SIZE,
         timeout=config.POOL_TIMEOUT_S,
         kwargs={"row_factory": dict_row, "options": f"-c statement_timeout={config.STATEMENT_TIMEOUT_MS}"},

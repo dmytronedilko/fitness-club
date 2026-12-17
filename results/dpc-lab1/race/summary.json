@@ -1,0 +1,46 @@
+{
+  "settings": {
+    "capacity": 10,
+    "entries_per_run": 200,
+    "runs_per_mode": 5,
+    "WORKERS": 16,
+    "RACE_WINDOW_MS (unprotected only)": 100,
+    "slow_call_ms": "100-400"
+  },
+  "environment": {
+    "measured_at_utc": "2026-12-17T19:21:23+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.2,
+      11.1,
+      15.7
+    ],
+    "other_running_containers": 0
+  },
+  "modes": {
+    "unprotected": {
+      "inside": [
+        15,
+        16,
+        16,
+        16,
+        15
+      ],
+      "runs_with_violation": 5,
+      "failed_requests": 0
+    },
+    "locked": {
+      "inside": [
+        10,
+        10,
+        10,
+        10,
+        10
+      ],
+      "runs_with_violation": 0,
+      "failed_requests": 0
+    }
+  },
+  "passed": true
+}

@@ -23,6 +23,14 @@ def _compute() -> FastAPI:
     return create_app()
 
 
+def _serve_compute() -> None:
+    from .compute.server import DrainingServer
+
+    app = _compute()
+    server_config = uvicorn.Config(app, host="0.0.0.0", port=config.PORT, access_log=False)
+    DrainingServer(server_config, idle=app.state.turnstile.engine.idle).run()
+
+
 def _gateway() -> FastAPI:
     from .realtime.gateway import create_app
 
@@ -73,7 +81,9 @@ PROCESS_ROLES: dict[str, Callable[[], None]] = {
 
 def main(role: str | None = None) -> None:
     role = role or config.ROLE
-    if role in HTTP_ROLES:
+    if role == "compute":
+        _serve_compute()
+    elif role in HTTP_ROLES:
         uvicorn.run(HTTP_ROLES[role](), host="0.0.0.0", port=config.PORT, access_log=False)
     elif role in PROCESS_ROLES:
         PROCESS_ROLES[role]()

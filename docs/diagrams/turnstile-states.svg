@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" width="900" height="390" font-family="PT Serif, serif" font-size="16">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<circle cx="40" cy="175" r="9" fill="#333"/>
+<rect x="190" y="147" width="160" height="56" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="270.0" y="171.0" text-anchor="middle" font-weight="bold">queued</text>
+<text x="270.0" y="190.0" text-anchor="middle" font-size="13" fill="#444">чекає в черзі</text>
+<rect x="450" y="147" width="170" height="56" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="535.0" y="171.0" text-anchor="middle" font-weight="bold">processing</text>
+<text x="535.0" y="190.0" text-anchor="middle" font-size="13" fill="#444">обробляє виконавець</text>
+<rect x="720" y="30" width="160" height="56" rx="10" fill="#e8f3ea" stroke="#333"/>
+<text x="800.0" y="54.0" text-anchor="middle" font-weight="bold">done</text>
+<text x="800.0" y="73.0" text-anchor="middle" font-size="13" fill="#444">прохід виконано</text>
+<rect x="720" y="147" width="160" height="56" rx="10" fill="#f7ecec" stroke="#333"/>
+<text x="800.0" y="171.0" text-anchor="middle" font-weight="bold">rejected</text>
+<text x="800.0" y="190.0" text-anchor="middle" font-size="13" fill="#444">предметна відмова</text>
+<rect x="720" y="264" width="160" height="56" rx="10" fill="#f7ecec" stroke="#333"/>
+<text x="800.0" y="288.0" text-anchor="middle" font-weight="bold">failed</text>
+<text x="800.0" y="307.0" text-anchor="middle" font-size="13" fill="#444">помилка оброблення</text>
+<path d="M49 175 L190 175" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="118" y="138" text-anchor="middle" font-size="13" fill="#333">202, є місце</text>
+<text x="118" y="155" text-anchor="middle" font-size="13" fill="#333">в черзі</text>
+<path d="M350 175 L450 175" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="400" y="138" text-anchor="middle" font-size="13" fill="#333">виконавець</text>
+<text x="400" y="155" text-anchor="middle" font-size="13" fill="#333">узяв запит</text>
+<path d="M580 147 L720 68" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="585" y="64" text-anchor="middle" font-size="13" fill="#333">зал приймає,</text>
+<text x="585" y="81" text-anchor="middle" font-size="13" fill="#333">відвідування списано</text>
+<path d="M620 175 L720 175" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M580 203 L720 282" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="590" y="282" text-anchor="middle" font-size="13" fill="#333">виняток або</text>
+<text x="590" y="299" text-anchor="middle" font-size="13" fill="#333">перезапуск процесу</text>
+<text x="450" y="355" text-anchor="middle" font-size="13" fill="#333">rejected: unknown-member, no-visits-left, club-full, club-empty</text>
+<text x="450" y="372" text-anchor="middle" font-size="13" fill="#333">повна черга (429) і завершення роботи (503) стану не створюють: запит не прийнято</text>
+</svg>

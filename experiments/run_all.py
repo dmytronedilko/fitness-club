@@ -1,0 +1,40 @@
+"""Runs every experiment of the finished labs one after another: `make experiments`.
+
+The stand must be up (`make up`). Each script writes its numbers under results/.
+"""
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RESULTS = HERE.parent / "results"
+
+EXPERIMENTS = [
+    ("dpc-lab1/overload", "dpc_lab1/overload.py"),
+    ("dpc-lab1/race", "dpc_lab1/race.py"),
+    ("dpc-lab1/shutdown", "dpc_lab1/shutdown.py"),
+    ("dpc-lab1/little", "dpc_lab1/little.py"),
+    ("dpc-lab1/models", "dpc_lab1/models.py"),
+]
+
+
+def main() -> int:
+    only = sys.argv[1] if len(sys.argv) > 1 else ""
+    failed = []
+    for name, script in EXPERIMENTS:
+        if only not in name:
+            continue
+        print(f"== {name}", flush=True)
+        code = subprocess.run([sys.executable, str(HERE / script)]).returncode
+        summary = RESULTS / name / "summary.json"
+        passed = code == 0 and summary.exists() and json.loads(summary.read_text()).get("passed", False)
+        print(f"== {name}: {'ok' if passed else 'NOT OK'}", flush=True)
+        if not passed:
+            failed.append(name)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

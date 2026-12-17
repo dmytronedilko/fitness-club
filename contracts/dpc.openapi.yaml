@@ -16,6 +16,8 @@ security:
 tags:
   - name: service
     description: Службові маршрути, однакові для всіх тем курсу
+  - name: turnstile
+    description: Входи й виходи через турнікет, заповненість залу
 
 paths:
   /health:
@@ -64,8 +66,28 @@ paths:
                         type: [number, "null"]
                   in_flight:
                     type: integer
+                    description: Запити області, які зараз обробляють виконавці
                   queue_length:
                     type: integer
+                    description: Запити області, які чекають у черзі
+                  rejected:
+                    type: integer
+                    description: Запити зі станом `rejected` (відхилені за предметним правилом)
+                  refused:
+                    type: integer
+                    description: Звернення, не прийняті через повну чергу (429)
+                  done:
+                    type: integer
+                  failed:
+                    type: integer
+                  workers:
+                    type: integer
+                    description: Скільки виконавців пулу зараз живі
+                  queue_capacity:
+                    type: integer
+                  entries:
+                    type: object
+                    description: p50, p95 і p99 чотирьох інтервалів запиту області, з назвою інтервалу та вибірки
                   responses:
                     type: object
                     additionalProperties:
@@ -85,6 +107,148 @@ paths:
             text/plain:
               schema:
                 type: string
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /v1/entries:
+    post:
+      tags: [turnstile]
+      operationId: createEntry
+      summary: Прийняти прохід через турнікет в обмежену чергу
+      description: |
+        Відповідь 202 надходить до початку перевірки абонемента. Далі запит проходить стани
+        `queued → processing → done | rejected | failed`; стан читають за адресою з `Location`.
+        Час події — ISO 8601 у UTC з позначкою `Z`, точність до мілісекунд.
+      x-course: receiver
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EntryCreate"
+            examples:
+              normal:
+                summary: Вхід відвідувача з демоданих
+                value:
+                  entry_id: "e_{uuid}"
+                  member_id: u-visitor1
+                  club_id: club-center
+                  direction: in
+                  event_time: "2026-12-17T09:15:00.000Z"
+              leave:
+                summary: Вихід того самого відвідувача
+                value:
+                  entry_id: "e_{uuid}"
+                  member_id: u-visitor1
+                  club_id: club-center
+                  direction: out
+                  event_time: "2026-12-17T10:40:00.000Z"
+      responses:
+        "202":
+          description: Прийнято в чергу
+          headers:
+            Location:
+              description: Адреса стану запиту
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EntryAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Запит із таким `entry_id` уже прийнято
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Тіло не відповідає схемі або в цьому клубі немає турнікета
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Черга заповнена; запит не прийнято і ніде не записано
+          headers:
+            Retry-After:
+              description: Через скільки секунд повторити
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          description: Сервіс завершує роботу (SIGTERM) і нових запитів не приймає
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/entries/{id}:
+    get:
+      tags: [turnstile]
+      operationId: getEntry
+      summary: Стан запиту на прохід
+      description: |
+        Перша відповідь із кінцевим станом фіксує позначку видачі результату. `timings` — `null`
+        для запиту, який приймав інший запуск процесу.
+      x-course: request-state
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Стан
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Entry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+  /v1/club-load/{club_id}:
+    get:
+      tags: [turnstile]
+      operationId: getClubLoad
+      summary: Заповненість залу
+      description: |
+        Інваріант: `0 ≤ inside ≤ capacity` та `inside = admitted − left`, де `admitted` і `left`
+        пораховані за журналом застосованих проходів у тому самому знімку бази.
+      x-course: resource-state
+      parameters:
+        - name: club_id
+          in: path
+          required: true
+          schema:
+            type: string
+          example: club-center
+      responses:
+        "200":
+          description: Стан ресурсу
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClubLoad"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -109,7 +273,123 @@ components:
           type: string
         instance:
           type: string
+    RequestState:
+      type: string
+      enum: [queued, processing, done, rejected, failed]
+    Direction:
+      type: string
+      enum: [in, out]
+    EntryCreate:
+      type: object
+      additionalProperties: false
+      required: [entry_id, member_id, club_id, event_time]
+      properties:
+        entry_id:
+          type: string
+          maxLength: 128
+          description: Ідентифікатор проходу від турнікета; латинські літери, цифри, `_` і `-`
+        member_id:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,128}$"
+        club_id:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,128}$"
+        event_time:
+          type: string
+          format: date-time
+          description: Момент проходу, ISO 8601 із позначкою часового поясу; зберігається в UTC
+        direction:
+          $ref: "#/components/schemas/Direction"
+          default: in
+    EntryAccepted:
+      type: object
+      required: [id, state]
+      properties:
+        id:
+          type: string
+        state:
+          $ref: "#/components/schemas/RequestState"
+    Entry:
+      type: object
+      required: [id, member_id, club_id, direction, event_time, state, reason, timings]
+      properties:
+        id:
+          type: string
+        member_id:
+          type: string
+        club_id:
+          type: string
+        direction:
+          $ref: "#/components/schemas/Direction"
+        event_time:
+          type: string
+          format: date-time
+        state:
+          $ref: "#/components/schemas/RequestState"
+        reason:
+          type: [string, "null"]
+          description: |
+            Для `rejected` — `unknown-member`, `no-visits-left`, `club-full`, `club-empty`;
+            для `failed` — `processing-error`, `service-restarted`
+        timings:
+          oneOf:
+            - $ref: "#/components/schemas/EntryTimings"
+            - type: "null"
+    EntryTimings:
+      type: object
+      description: Інтервали одного запиту за монотонним годинником процесу, мілісекунди
+      required: [queue_wait_ms, processing_ms, total_ms, delivery_wait_ms]
+      properties:
+        queue_wait_ms:
+          type: [number, "null"]
+        processing_ms:
+          type: [number, "null"]
+        total_ms:
+          type: [number, "null"]
+        delivery_wait_ms:
+          type: [number, "null"]
+          description: Від кінцевого стану до першого GET, який його повернув
+    ClubLoad:
+      type: object
+      required: [club_id, capacity, inside, admitted, left, invariant_ok]
+      properties:
+        club_id:
+          type: string
+        capacity:
+          type: integer
+        inside:
+          type: integer
+        admitted:
+          type: integer
+          description: Застосованих входів
+        left:
+          type: integer
+          description: Застосованих виходів
+        invariant_ok:
+          type: boolean
   responses:
+    BadRequest:
+      description: Некоректний запит
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    Unauthorized:
+      description: Потрібен токен API
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
+    NotFound:
+      description: Не знайдено
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/Problem"
     InternalError:
       description: Непередбачена помилка
       content:
