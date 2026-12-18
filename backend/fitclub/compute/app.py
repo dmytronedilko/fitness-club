@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from ..platform import config, db, middleware, problems, service, telemetry
 from ..platform.jsonlog import log
-from . import effects, entries, forecast, panel, reports
+from . import coordinator, effects, entries, forecast, panel, reports
 
 
 async def fail_interrupted() -> None:
@@ -75,6 +75,7 @@ def create_app() -> FastAPI:
     app.include_router(effects.router(receiver))
     app.include_router(forecast.router(app.state.forecasts))
     app.include_router(reports.router())
+    app.include_router(coordinator.router())
     app.include_router(panel.router())
     telemetry.install(app)
     return app

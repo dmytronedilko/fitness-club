@@ -1,0 +1,17 @@
+run,mode,old_owner,old_generation,new_owner,new_generation,command_s,key_gone_s,new_owner_s,registered_s,from_command_s
+1,kill,coordinator-a,740,coordinator-b,742,0.18,3.68,4.15,4.17,4.35
+2,kill,coordinator-b,742,coordinator-a,744,0.21,4.86,5.06,5.08,5.29
+3,kill,coordinator-a,744,coordinator-b,746,0.2,4.65,5.08,5.1,5.29
+4,kill,coordinator-b,746,coordinator-a,748,0.18,4.46,4.56,4.57,4.76
+5,kill,coordinator-a,748,coordinator-b,750,0.22,4.7,5.01,5.03,5.25
+6,kill,coordinator-b,750,coordinator-a,752,0.21,5.04,5.07,5.09,5.31
+7,kill,coordinator-a,752,coordinator-b,754,0.19,4.8,5.09,5.11,5.3
+8,kill,coordinator-b,754,coordinator-a,756,0.2,4.57,4.63,4.65,4.84
+1,stop,coordinator-a,756,coordinator-b,758,0.55,0.0,0.1,0.12,0.67
+2,stop,coordinator-b,758,coordinator-a,760,0.35,0.0,0.33,0.35,0.7
+3,stop,coordinator-a,760,coordinator-b,762,0.58,0.0,0.09,0.11,0.69
+4,stop,coordinator-b,762,coordinator-a,764,0.32,0.0,0.34,0.36,0.68
+5,stop,coordinator-a,764,coordinator-b,766,0.6,0.0,0.06,0.08,0.68
+6,stop,coordinator-b,766,coordinator-a,768,0.32,0.0,0.36,0.38,0.7
+7,stop,coordinator-a,768,coordinator-b,770,0.3,,0.0,0.02,0.31
+8,stop,coordinator-b,770,coordinator-a,772,0.51,0.0,0.17,0.19,0.7

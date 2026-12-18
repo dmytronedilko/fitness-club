@@ -1,0 +1,7 @@
+case,expected,observed,ok
+duplicate-release,"one assignment, the second person keeps waiting","assignments=1, statuses=['offered', 'waiting']",True
+duplicate-assignment,one offer,seat.offered events=1,True
+assignment-first,"skipped (no-free-seat), the person waits","outcome=no-free-seat, status=waiting",True
+late-assignment,skipped (not-waiting),outcome=not-waiting,True
+allocator-down,"Web cancels at once, the queue waits 10 s, then moves","cancel answered in 12 ms, waiting after 10 s: True, assignments while down: 0, offer 8.7 s after the start command was issued",True
+web-down,"the assignment waits in Kafka 10 s, then is applied","cancel answered in 14 ms, waiting after 10 s: True, assignments while down: 1, offer 11.6 s after the start command was issued",True

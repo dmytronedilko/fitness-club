@@ -61,6 +61,11 @@ PANEL_TOPIC = os.environ.get("PANEL_TOPIC", os.environ.get("EVENTS_TOPIC", "entr
 WATERMARK_MINUTES = _float("WATERMARK_MINUTES", 5.0)
 WINDOW_MINUTES = _int("WINDOW_MINUTES", 15)
 LEASE_TTL_S = _int("LEASE_TTL_S", 5)
+LEASE_POLL_S = _float("LEASE_POLL_S", 0.5)  # a coordinator without the role looks at the owner key this often
+ROLE_KEY = os.environ.get("ROLE_KEY", "/roles/assigner")
+SEAT_ALLOCATOR = os.environ.get(
+    "SEAT_ALLOCATOR", "local"
+)  # local: the Web part offers a seat at once; dpc: the DPC allocator
 
 OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "off") == "on"
 OTEL_ENDPOINT = os.environ.get("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")

@@ -1,0 +1,7 @@
+mode,run,paused_owner,new_owner,generation_before,generation_after,seconds_until_new_owner_after_pause,accepted_assignments,rejected_assignments,rejected_reasons,old_generation_accepted_after_new_registered,people_with_an_assignment,web_offers,web_outcomes,check_ok,check_violations
+protected,1,coordinator-a,coordinator-b,778,780,5.23,1,1,stale-generation,0,1,1,offered,True,
+protected,2,coordinator-b,coordinator-a,780,782,4.08,1,1,stale-generation,0,1,1,offered,True,
+protected,3,coordinator-a,coordinator-b,782,784,4.48,1,1,stale-generation,0,1,1,offered,True,
+unprotected,1,coordinator-a,coordinator-b,786,788,4.73,2,0,,1,2,1,"no-free-seat,offered",False,I2 seq 144: assign of generation 786 (coordinator-a) accepted after generation 788 was registered | I3 seq 144: seat released by 6df8b9ac-6f64-4e8c-ba46-61686842771c assigned 2 times
+unprotected,2,coordinator-b,coordinator-a,788,790,5.67,2,0,,1,2,1,"no-free-seat,offered",False,I2 seq 147: assign of generation 788 (coordinator-b) accepted after generation 790 was registered | I3 seq 147: seat released by c3770bd9-1608-4e2b-a907-fe080c81d277 assigned 2 times
+unprotected,3,coordinator-a,coordinator-b,790,792,4.74,2,0,,1,2,1,"no-free-seat,offered",False,I2 seq 150: assign of generation 790 (coordinator-a) accepted after generation 792 was registered | I3 seq 150: seat released by ba3e951d-475f-495c-82f9-296cb01c79e7 assigned 2 times

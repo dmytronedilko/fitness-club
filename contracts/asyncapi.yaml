@@ -171,7 +171,27 @@ operations:
       $ref: "#/channels/seatEvents"
     messages:
       - $ref: "#/channels/seatEvents/messages/seatAssigned"
-    summary: DPC призначає звільнене місце першому в черзі (етап 9)
+    summary: |
+      Розподільник DPC призначає звільнене місце першому в черзі, що не має живого призначення. Подія пишеться в
+      одній транзакції з рядком `seat_assignment` і перевіркою покоління; ключ повідомлення — `class_id`.
+  consumeSeatReleased:
+    action: receive
+    channel:
+      $ref: "#/channels/seatEvents"
+    messages:
+      - $ref: "#/channels/seatEvents/messages/seatReleased"
+    summary: |
+      Координатор-власник ролі читає `seat.released` з офсету, який прийняв ресурс; повтор з тим самим `id`
+      (at-least-once) розпізнається за історією ресурсу й нічого не робить.
+  consumeSeatAssigned:
+    action: receive
+    channel:
+      $ref: "#/channels/seatEvents"
+    messages:
+      - $ref: "#/channels/seatEvents/messages/seatAssigned"
+    summary: |
+      `worker` (група `worker-seats`) застосовує призначення один раз за `assignment_id` (таблиця
+      `applied_assignment`); дубль, запізніле й переставлене призначення безпечні: місце перевіряється наново.
   publishEntries:
     action: send
     channel:
@@ -469,6 +489,7 @@ components:
       type: object
       required: [enrollment_id, class_id, user_id, reason]
       properties:
+        schema_version: {type: integer, const: 1, description: Версія контракту події; відсутність означає 1}
         enrollment_id: {type: string}
         class_id: {type: string}
         user_id: {type: string}
@@ -477,6 +498,9 @@ components:
       type: object
       required: [assignment_id, class_id, enrollment_id, generation]
       properties:
+        schema_version: {type: integer, const: 1}
+        release_id: {type: string, description: "`id` події `seat.released`, на яку це відповідь"}
+        lamport: {type: integer, minimum: 1, description: Мітка годинника Лемпорта ресурсу в момент запису (D6.2)}
         assignment_id: {type: string, description: Web застосовує призначення один раз за цим значенням}
         class_id: {type: string}
         enrollment_id: {type: string}

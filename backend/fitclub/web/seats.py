@@ -212,6 +212,8 @@ async def offer_free_seats(conn: AsyncConnection, class_id: str) -> list[str]:
     The caller holds the lock of the class row. Returns the ids of the enrollments that got an offer.
     """
     offered: list[str] = []
+    if config.SEAT_ALLOCATOR == "dpc":
+        return offered  # the allocator of the DPC part decides; its answer comes as `seat.assigned` (apply_assignment)
     while True:
         row = await (
             await conn.execute(
@@ -276,7 +278,14 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_
             "seat.released",
             enrollment_id,
             cancelled["version"],
-            {"enrollment_id": enrollment_id, "class_id": class_id, "user_id": user_id, "reason": "cancelled"},
+            {
+                "schema_version": 1,
+                "enrollment_id": enrollment_id,
+                "class_id": class_id,
+                "user_id": user_id,
+                "reason": "cancelled",
+            },
+            key=class_id,
         )
     if status is rules.Status.ENROLLED:
         await conn.execute("UPDATE gym_class SET enrolled = enrolled - 1 WHERE id = %s", (class_id,))
@@ -404,12 +413,67 @@ async def expire_offers(conn: AsyncConnection) -> int:
                         gone["id"],
                         gone["version"],
                         {
+                            "schema_version": 1,
                             "enrollment_id": gone["id"],
                             "class_id": found["class_id"],
                             "user_id": gone["user_id"],
                             "reason": "expired",
                         },
+                        key=found["class_id"],
                     )
                 await offer_free_seats(conn, found["class_id"])
             total += len(closed)
     return total
+
+
+async def apply_assignment(conn: AsyncConnection, data: dict[str, Any], lamport: int | None = None) -> str:
+    """Apply the assignment of the DPC allocator to the enrollment, ONCE per `assignment_id`.
+
+    Returns "duplicate" for an assignment that was applied before, "offered" if the person got the offer, or the
+    reason it was skipped: the person no longer waits, the class is closed, or the seat is not free any more
+    (the capacity is checked here again, under the lock of the class, whatever the allocator decided).
+    """
+    marked = await (
+        await conn.execute(
+            """INSERT INTO applied_assignment (assignment_id, enrollment_id, outcome, lamport)
+               VALUES (%s, %s, 'pending', %s) ON CONFLICT DO NOTHING RETURNING 1""",
+            (data["assignment_id"], data["enrollment_id"], lamport),
+        )
+    ).fetchone()
+    if marked is None:
+        return "duplicate"
+    gym_class = await lock_class(conn, data["class_id"])
+    row = await (await conn.execute("SELECT status FROM enrollment WHERE id = %s", (data["enrollment_id"],))).fetchone()
+    outcome = "offered"
+    if gym_class is None or row is None or row["status"] != rules.Status.WAITING:
+        outcome = "not-waiting"
+    elif gym_class["cancelled"] or time_rules.has_started(await database_now(conn), gym_class["starts_at"]):
+        outcome = "class-closed"
+    elif gym_class["enrolled"] + gym_class["offered"] >= gym_class["capacity"]:
+        outcome = "no-free-seat"
+    else:
+        await conn.execute("UPDATE gym_class SET offered = offered + 1 WHERE id = %s", (data["class_id"],))
+        offer = await (
+            await conn.execute(
+                """UPDATE enrollment
+                      SET status = 'offered', offer_expires_at = clock_timestamp() + %s, version = version + 1
+                    WHERE id = %s RETURNING version, user_id, offer_expires_at""",
+                (time_rules.OFFER_TTL, data["enrollment_id"]),
+            )
+        ).fetchone()
+        await outbox.add(
+            conn,
+            "seat.offered",
+            data["enrollment_id"],
+            offer["version"],
+            {
+                "enrollment_id": data["enrollment_id"],
+                "class_id": data["class_id"],
+                "user_id": offer["user_id"],
+                "offer_expires_at": offer["offer_expires_at"].isoformat(),
+            },
+        )
+    await conn.execute(
+        "UPDATE applied_assignment SET outcome = %s WHERE assignment_id = %s", (outcome, data["assignment_id"])
+    )
+    return outcome

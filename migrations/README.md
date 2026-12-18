@@ -18,6 +18,9 @@ docker compose --profile core run --rm migrate sh /migrate/migrate.sh --list
 | 008 | `entry_effect` (таблиця ефектів), `entry_idempotency` | DPC |
 | 009 | `operations`, `outbox`, `processed_messages`, `notifications`, `quarantine` | Web |
 | 010 | `notification_feed` (позиції стрічки), `ws_ticket`, `gateway_route`; `notifications.pos` | Web |
+| 011 | `panel_window`, `panel_batch_log` | DPC |
+| 012 | `dwell_session` | DPC |
+| 013 | `seat_generation`, `seat_assignment`, `seat_history`, `seat_progress`, `seat_clock` (DPC); `applied_assignment` (Web); види `assignable_queue`, `class_guard` | DPC, Web |
 
 Демологіни: `visitor1` / `visitor-pass`, `visitor2` / `visitor-pass`, `trainer1` / `trainer-pass`.
 Початок тренувань у сиді рахується від моменту створення бази (через 30–32 дні).

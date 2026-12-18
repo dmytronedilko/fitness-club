@@ -1,0 +1,61 @@
+{
+  "experiment": "dpc-lab6/integration",
+  "environment": {
+    "measured_at_utc": "2026-12-18T03:47:43+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.2,
+      2.6,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "summary": {
+    "latency_ms": {
+      "runs": 10,
+      "min": 124,
+      "median": 347.5,
+      "max": 408
+    }
+  },
+  "cases": [
+    {
+      "case": "duplicate-release",
+      "expected": "one assignment, the second person keeps waiting",
+      "observed": "assignments=1, statuses=['offered', 'waiting']",
+      "ok": true
+    },
+    {
+      "case": "duplicate-assignment",
+      "expected": "one offer",
+      "observed": "seat.offered events=1",
+      "ok": true
+    },
+    {
+      "case": "assignment-first",
+      "expected": "skipped (no-free-seat), the person waits",
+      "observed": "outcome=no-free-seat, status=waiting",
+      "ok": true
+    },
+    {
+      "case": "late-assignment",
+      "expected": "skipped (not-waiting)",
+      "observed": "outcome=not-waiting",
+      "ok": true
+    },
+    {
+      "case": "allocator-down",
+      "expected": "Web cancels at once, the queue waits 10 s, then moves",
+      "observed": "cancel answered in 12 ms, waiting after 10 s: True, assignments while down: 0, offer 8.7 s after the start command was issued",
+      "ok": true
+    },
+    {
+      "case": "web-down",
+      "expected": "the assignment waits in Kafka 10 s, then is applied",
+      "observed": "cancel answered in 14 ms, waiting after 10 s: True, assignments while down: 1, offer 11.6 s after the start command was issued",
+      "ok": true
+    }
+  ],
+  "passed": true
+}

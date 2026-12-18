@@ -48,5 +48,6 @@ pythonpath = ["."]
 markers = [
   "stack: needs the running Compose stack (profile core)",
   "ray: needs the stand with EXECUTION=ray (profile ray); skipped when compute runs locally",
+  "seats: needs the stand with SEAT_ALLOCATOR=dpc and the profile coord (DPC lab 6); the last step of make verify-stack",
   "analytics: needs the profiles spark and stream (DPC labs 4 and 5); run after the others by `make verify-stack`",
 ]

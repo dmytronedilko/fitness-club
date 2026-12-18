@@ -1,0 +1,28 @@
+{
+  "experiment": "dpc-lab6/linearizability",
+  "environment": {
+    "measured_at_utc": "2026-12-18T03:35:21+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.1,
+      2.7,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "clients": 4,
+  "operations_per_client": 12,
+  "summary": {
+    "etcd": {
+      "histories": 20,
+      "linearizable": 20
+    },
+    "stale-cache": {
+      "histories": 20,
+      "linearizable": 0
+    },
+    "max_check_ms": 2.1
+  },
+  "passed": true
+}

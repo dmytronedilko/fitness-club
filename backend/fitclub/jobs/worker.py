@@ -23,10 +23,12 @@ from aiokafka.structs import ConsumerRecord
 from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
+from ..coordination.lamport import Lamport
 from ..platform import config, db, kafka, outbox, telemetry
 from ..platform.faults import fault
 from ..platform.jsonlog import log
 from ..realtime import feed
+from ..web import seats
 
 HANDLER = "worker"
 RETRYABLE_REASON = "external-unavailable"
@@ -223,7 +225,21 @@ async def class_cancelled(event: dict[str, Any]) -> None:
     )
 
 
+_clock = Lamport()
+
+
+async def seat_assigned(event: dict[str, Any]) -> None:
+    """The DPC allocator assigned a freed seat (D6.2: the Lamport timestamp of the message is merged)."""
+    data = event["data"]
+    stamp = _clock.merge(int(data.get("lamport", 0)))
+    async with db.connection() as conn, conn.transaction():
+        outcome = await seats.apply_assignment(conn, data, stamp)
+    log("worker.seat_assigned", assignment_id=data["assignment_id"], enrollment_id=data["enrollment_id"],
+        generation=data.get("generation"), outcome=outcome, lamport=stamp)  # fmt: skip
+
+
 HANDLERS = {
+    "seat.assigned": seat_assigned,
     "visit.requested": visit_requested,
     "enrollment.created": enrollment_created,
     "seat.offered": seat_offered,
@@ -302,13 +318,16 @@ async def main(stop: asyncio.Event) -> None:
     await db.open_pool()
     _http = httpx.AsyncClient()
     consuming = asyncio.create_task(kafka.consume(outbox.DOMAIN_EVENTS, config.GROUP_ID, handle))
+    seating = asyncio.create_task(kafka.consume(outbox.SEAT_EVENTS, f"{config.GROUP_ID}-seats", handle))
     waiting = asyncio.create_task(stop.wait())
     try:
-        await asyncio.wait({consuming, waiting}, return_when=asyncio.FIRST_COMPLETED)
-        if consuming.done():
-            consuming.result()  # a crash of the consumer is not hidden: the process ends and Docker restarts it
+        await asyncio.wait({consuming, seating, waiting}, return_when=asyncio.FIRST_COMPLETED)
+        for task in (consuming, seating):
+            if task.done():
+                task.result()  # a crash of a consumer is not hidden: the process ends and Docker restarts it
     finally:
         consuming.cancel()
+        seating.cancel()
         waiting.cancel()
         await _http.aclose()
         await db.close_pool()

@@ -1,0 +1,54 @@
+{
+  "experiment": "dpc-lab6/transition",
+  "environment": {
+    "measured_at_utc": "2026-12-18T03:39:54+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.3,
+      2.5,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "summary": {
+    "kill": {
+      "runs": 8,
+      "from_command_s": {
+        "min": 4.35,
+        "median": 5.27,
+        "max": 5.31
+      },
+      "registered_s": {
+        "min": 4.17,
+        "median": 5.055,
+        "max": 5.11
+      },
+      "key_gone_s": {
+        "min": 3.68,
+        "median": 4.675000000000001,
+        "max": 5.04
+      }
+    },
+    "stop": {
+      "runs": 8,
+      "from_command_s": {
+        "min": 0.31,
+        "median": 0.685,
+        "max": 0.7
+      },
+      "registered_s": {
+        "min": 0.02,
+        "median": 0.155,
+        "max": 0.38
+      },
+      "key_gone_s": {
+        "min": 0.0,
+        "median": 0.0,
+        "max": 0.0
+      }
+    }
+  },
+  "ttl_s": 5,
+  "passed": true
+}

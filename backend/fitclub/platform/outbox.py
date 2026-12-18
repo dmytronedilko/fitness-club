@@ -32,6 +32,7 @@ TOPICS = {
     "visit.charged": DOMAIN_EVENTS,
     "class.cancelled": DOMAIN_EVENTS,
     "seat.released": SEAT_EVENTS,
+    "seat.assigned": SEAT_EVENTS,
     "notification.created": NOTIFICATIONS,
     "session.ended": NOTIFICATIONS,
 }
@@ -76,12 +77,13 @@ async def add(
     data: dict[str, Any],
     *,
     topic: str | None = None,
+    key: str | None = None,
 ) -> str:
     """Write one event into the outbox of the current transaction. Returns the id of the event."""
     body = envelope(event_type, entity_id, version, data)
     await conn.execute(
         """INSERT INTO outbox (id, topic, message_key, type, entity_id, entity_version, envelope)
            VALUES (%s, %s, %s, %s, %s, %s, %s)""",
-        (body["id"], topic or TOPICS[event_type], entity_id, event_type, entity_id, version, Jsonb(body)),
+        (body["id"], topic or TOPICS[event_type], key or entity_id, event_type, entity_id, version, Jsonb(body)),
     )
     return body["id"]

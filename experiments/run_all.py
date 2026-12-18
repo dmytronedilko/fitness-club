@@ -75,6 +75,11 @@ EXPERIMENTS = [
     ("dpc-lab5/panel-batch", "dpc_lab5/panel_batch.py"),
     ("dpc-lab5/sliding", "dpc_lab5/sliding.py"),
     ("dpc-lab5/sessions", "dpc_lab5/sessions.py"),
+    ("dpc-lab6/transition", "dpc_lab6/transition.py"),
+    ("dpc-lab6/fencing", "dpc_lab6/fencing.py"),
+    ("dpc-lab6/linearizability", "dpc_lab6/linearizability.py"),
+    ("dpc-lab6/lamport", "dpc_lab6/lamport.py"),
+    ("dpc-lab6/integration", "dpc_lab6/integration.py"),
 ]
 
 

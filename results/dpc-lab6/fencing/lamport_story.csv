@@ -1,0 +1,13 @@
+lamport,instance,event,generation,detail,time
+1,coordinator-a,coordinator.started,,,2026-12-18T03:45:50.528+00:00
+1,coordinator-b,coordinator.started,,,2026-12-18T03:45:50.574+00:00
+2,coordinator-a,coordinator.acquired,778,,2026-12-18T03:45:50.539+00:00
+2,coordinator-b,coordinator.acquired,780,,2026-12-18T03:45:56.199+00:00
+321,coordinator-a,coordinator.registered,778,,2026-12-18T03:45:50.542+00:00
+322,coordinator-b,coordinator.registered,780,,2026-12-18T03:45:56.201+00:00
+324,coordinator-a,coordinator.decided,778,c1965d26-c5ad-4ea3-9010-ef1a6b0dd65a,2026-12-18T03:46:02.833+00:00
+325,coordinator-b,coordinator.decided,780,398768d6-94dc-4677-9656-3261f1a9ce72,2026-12-18T03:45:56.204+00:00
+326,coordinator-b,coordinator.assigned,780,398768d6-94dc-4677-9656-3261f1a9ce72,2026-12-18T03:45:56.206+00:00
+327,coordinator-a,coordinator.rejected,778,stale-generation,2026-12-18T03:46:02.838+00:00
+327,worker,worker.seat_assigned,780,offered,2026-12-18T03:45:56.291+00:00
+329,coordinator-a,coordinator.released,778,,2026-12-18T03:46:02.842+00:00

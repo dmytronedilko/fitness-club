@@ -1,0 +1,16 @@
+lamport,instance,event,time
+374,coordinator-b,coordinator.decided,2026-12-18T03:47:32.348+00:00
+375,coordinator-b,coordinator.assigned,2026-12-18T03:47:32.354+00:00
+376,worker,worker.seat_assigned,2026-12-18T03:47:32.561+00:00
+378,coordinator-b,coordinator.decided,2026-12-18T03:47:32.770+00:00
+379,coordinator-b,coordinator.assigned,2026-12-18T03:47:32.773+00:00
+380,worker,worker.seat_assigned,2026-12-18T03:47:32.777+00:00
+382,coordinator-b,coordinator.decided,2026-12-18T03:47:32.993+00:00
+383,coordinator-b,coordinator.assigned,2026-12-18T03:47:32.997+00:00
+384,worker,worker.seat_assigned,2026-12-18T03:47:33.004+00:00
+386,coordinator-b,coordinator.decided,2026-12-18T03:47:33.211+00:00
+387,coordinator-b,coordinator.assigned,2026-12-18T03:47:33.214+00:00
+388,worker,worker.seat_assigned,2026-12-18T03:47:33.219+00:00
+390,coordinator-b,coordinator.decided,2026-12-18T03:47:33.425+00:00
+391,coordinator-b,coordinator.assigned,2026-12-18T03:47:33.427+00:00
+392,worker,worker.seat_assigned,2026-12-18T03:47:33.630+00:00

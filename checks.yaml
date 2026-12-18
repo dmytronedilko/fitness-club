@@ -29,7 +29,7 @@ web:
 dpc:
   openapi: contracts/dpc.openapi.yaml
   base: http://localhost:8000
-  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, О3.2, Д3.1, Д3.2, Д3.3, Д3.4, О4.1, О4.2, О4.3, О4.4, О4.5, Д4.1, Д4.2, Д4.3, Д4.4, О5.1, О5.2, О5.3, О5.4, О5.5, Д5.1, Д5.2]
+  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, О3.2, Д3.1, Д3.2, Д3.3, Д3.4, О4.1, О4.2, О4.3, О4.4, О4.5, Д4.1, Д4.2, Д4.3, Д4.4, О5.1, О5.2, О5.3, О5.4, О5.5, Д5.1, Д5.2, О6.1, О6.2, О6.3, Д6.1, Д6.2, Д6.3]
   resource:
     path: /v1/club-load/club-center
     ok_field: invariant_ok
@@ -59,6 +59,18 @@ dpc:
     field: windows
     keys: [club_id, window_start]
     ignore_fields: [batch_id, written_at]
+  # Lab 6: the owner of the role and its generation, the history of the resource, the check of its invariants
+  coordination:
+    coordinator: /v1/coordinator
+    owner_field: owner
+    generation_field: generation
+    history: /v1/history
+    history_field: items
+    invariant_check: /v1/history/check
+    invariant_ok_field: ok
+    lease_ttl_s: 5
+    role_key: /roles/assigner
+    seat_topic: seat-events
   services:
     api: compute
     spark-worker-1: spark-worker-1

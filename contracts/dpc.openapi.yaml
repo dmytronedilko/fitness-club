@@ -691,6 +691,84 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/coordinator:
+    get:
+      tags: [coordination]
+      operationId: getCoordinator
+      summary: Власник ролі розподільника місць і його покоління
+      description: |
+        Власник — значення ключа `/roles/assigner` в etcd; покоління — ревізія etcd, на якій ключ створено
+        (завжди зростає). `registered` — найбільше покоління, зареєстроване на ресурсі: саме воно
+        приймається для запису. Після зупинки власника поле `owner` стає `null` до появи нового.
+      x-course: coordinator
+      responses:
+        "200":
+          description: Стан ролі
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Coordinator"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "503":
+          description: etcd не відповідає
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/history:
+    get:
+      tags: [coordination]
+      operationId: getHistory
+      summary: Історія операцій на ресурсі розподільника
+      description: |
+        Операції `register`, `assign`, `skip` у порядку фіксації, прийняті й відхилені, з поколінням, власником і
+        годинником Лемпорта ресурсу. Відхилений запис застарілого покоління має `accepted: false` і причину
+        `stale-generation`.
+      x-course: history
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 100}}
+        - {name: after, in: query, description: "Лише записи з `seq` більшим за це", schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        "200":
+          description: Записи історії
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/HistoryRecord"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/history/check:
+    get:
+      tags: [coordination]
+      operationId: checkHistory
+      summary: Перевірка інваріантів усієї історії
+      description: |
+        Те саме, що `python -m fitclub.coordination.check`: покоління лише зростають, після реєстрації нового
+        немає прийнятих записів старого, одне звільнене місце має не більше одного прийнятого призначення.
+      x-course: history-check
+      parameters:
+        - {name: after, in: query, description: "Повідомляти лише про операції з `seq` більшим за це (окремий запуск)", schema: {type: integer, minimum: 0, default: 0}}
+      responses:
+        "200":
+          description: Результат перевірки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [operations, ok, violations]
+                properties:
+                  operations: {type: integer}
+                  ok: {type: boolean}
+                  violations: {type: array, items: {type: string}}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     apiToken:
@@ -778,6 +856,37 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PanelWindow"
+    Coordinator:
+      type: object
+      required: [role, owner, generation, lease_ttl_s, registered]
+      properties:
+        role: {type: string, example: /roles/assigner}
+        owner: {type: [string, "null"], description: "Власник ключа; null, поки ролі ніхто не тримає"}
+        generation: {type: [integer, "null"], description: "Ревізія etcd, на якій створено ключ власника"}
+        lease_ttl_s: {type: integer, maximum: 5}
+        registered:
+          type: [object, "null"]
+          description: Покоління, зареєстроване на ресурсі й чинне для запису
+          properties:
+            generation: {type: integer}
+            owner: {type: string}
+            at: {type: string, format: date-time}
+    HistoryRecord:
+      type: object
+      required: [seq, op, owner, generation, accepted, lamport]
+      properties:
+        seq: {type: integer}
+        op: {type: string, enum: [register, assign, skip]}
+        owner: {type: string}
+        generation: {type: integer}
+        accepted: {type: boolean}
+        reason: {type: [string, "null"], description: "`stale-generation`, `unregistered-generation`, `no-candidate`"}
+        release_id: {type: [string, "null"]}
+        class_id: {type: [string, "null"]}
+        enrollment_id: {type: [string, "null"]}
+        assignment_id: {type: [string, "null"]}
+        lamport: {type: integer}
+        at: {type: string, format: date-time}
     Problem:
       type: object
       required: [type, title, status]

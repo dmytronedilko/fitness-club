@@ -49,7 +49,7 @@ verify-stack:
 	  docker version -f '{{.Server.Version}}' >/dev/null 2>&1 \
 	  || { echo "verify-stack: Docker daemon does not answer; the stand was NOT checked"; exit 1; }
 	$(COMPOSE) --profile core --profile rt --profile ray up -d --build
-	cd backend && uv run --frozen pytest -v -m "stack and not ray and not analytics"
+	cd backend && uv run --frozen pytest -v -m "stack and not ray and not analytics and not seats"
 	@# DPC lab 3: the same stand with the passes processed in Ray, then back to the default execution
 	EXECUTION=ray $(COMPOSE) --profile core --profile rt --profile ray up -d compute
 	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
@@ -60,6 +60,12 @@ verify-stack:
 	$(COMPOSE) --profile core --profile spark --profile stream up -d --build
 	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
 	cd backend && uv run --frozen pytest -v -m analytics
+	@# DPC lab 6 and the seat contract: the allocator (profile coord) decides, Web only applies; Spark is stopped first
+	$(COMPOSE) --profile spark --profile stream stop
+	SEAT_ALLOCATOR=dpc $(COMPOSE) --profile core --profile coord up -d --build
+	@until curl -sf http://localhost:8000/health >/dev/null && curl -sf http://localhost:8080/health >/dev/null; do sleep 1; done
+	cd backend && SEAT_ALLOCATOR=dpc uv run --frozen pytest -v -m seats; status=$$?; \
+	  $(COMPOSE) --profile core --profile coord up -d; exit $$status
 
 experiments:
 	@test -f experiments/run_all.py || { echo "there are no experiments yet (they start at stage 2)"; exit 1; }

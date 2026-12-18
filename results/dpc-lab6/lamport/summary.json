@@ -1,0 +1,61 @@
+{
+  "experiment": "dpc-lab6/lamport",
+  "environment": {
+    "measured_at_utc": "2026-12-18T03:47:32+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.0,
+      2.6,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "chains": [
+    {
+      "run": 1,
+      "decided": 374,
+      "decided_by": "coordinator-b",
+      "resource_accepted": 375,
+      "worker_applied": 376,
+      "increasing": true
+    },
+    {
+      "run": 2,
+      "decided": 378,
+      "decided_by": "coordinator-b",
+      "resource_accepted": 379,
+      "worker_applied": 380,
+      "increasing": true
+    },
+    {
+      "run": 3,
+      "decided": 382,
+      "decided_by": "coordinator-b",
+      "resource_accepted": 383,
+      "worker_applied": 384,
+      "increasing": true
+    },
+    {
+      "run": 4,
+      "decided": 386,
+      "decided_by": "coordinator-b",
+      "resource_accepted": 387,
+      "worker_applied": 388,
+      "increasing": true
+    },
+    {
+      "run": 5,
+      "decided": 390,
+      "decided_by": "coordinator-b",
+      "resource_accepted": 391,
+      "worker_applied": 392,
+      "increasing": true
+    }
+  ],
+  "strictly_increasing_per_process": {
+    "coordinator-b": true,
+    "worker": true
+  },
+  "passed": true
+}

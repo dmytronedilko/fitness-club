@@ -1,0 +1,44 @@
+[
+ {
+  "seq": 138,
+  "op": "register",
+  "owner": "coordinator-b",
+  "generation": 784,
+  "accepted": true,
+  "reason": null,
+  "release_id": null,
+  "class_id": null,
+  "enrollment_id": null,
+  "lamport": 340,
+  "at": "2026-12-18T03:46:28.541+00:00",
+  "assignment_id": null
+ },
+ {
+  "seq": 139,
+  "op": "assign",
+  "owner": "coordinator-b",
+  "generation": 784,
+  "accepted": true,
+  "reason": null,
+  "release_id": "affa6439-298b-40f8-ab5a-8dde2b269aff",
+  "class_id": "x6-da8ceb91-c1",
+  "enrollment_id": "46c3d70b-6ef8-4dee-817a-22fae0ce14d5",
+  "lamport": 344,
+  "at": "2026-12-18T03:46:28.551+00:00",
+  "assignment_id": "7ab2d647-91c8-4373-8512-a345bb7e7d7f"
+ },
+ {
+  "seq": 140,
+  "op": "assign",
+  "owner": "coordinator-a",
+  "generation": 782,
+  "accepted": false,
+  "reason": "stale-generation",
+  "release_id": "affa6439-298b-40f8-ab5a-8dde2b269aff",
+  "class_id": "x6-da8ceb91-c1",
+  "enrollment_id": "e3fc6b7f-1e42-45fa-8368-eca1bc3ec670",
+  "lamport": 345,
+  "at": "2026-12-18T03:46:35.919+00:00",
+  "assignment_id": null
+ }
+]
