@@ -28,7 +28,7 @@ IfMatch = Annotated[str | None, Header(alias="If-Match")]
 
 _SELECT = """
   SELECT e.id, e.class_id, e.status, e.payment, e.price_kopecks, e.currency,
-         e.offer_expires_at, e.note, e.version, e.created_at,
+         e.offer_expires_at, e.note, e.version, e.created_at, coalesce(e.seats, 1) AS seats, e.partner_user_id,
          CASE WHEN e.status = 'waiting' THEN (
               SELECT count(*) FROM enrollment ahead
                WHERE ahead.class_id = e.class_id AND ahead.status = 'waiting' AND ahead.queue_pos <= e.queue_pos)
@@ -53,6 +53,8 @@ def _to_enrollment(row: dict[str, Any]) -> schemas.Enrollment:
         note=row["note"],
         version=row["version"],
         created_at=row["created_at"],
+        seats=row["seats"],
+        partner_user_id=row["partner_user_id"],
         gym_class=schemas.ClassSummary(
             id=row["class_id"], title=row["title"], starts_at=row["starts_at"], club=schemas.club(row)
         ),

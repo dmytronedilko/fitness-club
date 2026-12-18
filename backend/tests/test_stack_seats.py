@@ -214,12 +214,13 @@ def old_generation(stand: Stand) -> int:
 
 def test_a_write_of_a_stale_or_an_unregistered_generation_is_rejected_and_remembered(stand):
     scene = Scene(stand, waiting=1)
+    before = last_seq(stand)
     stale = asyncio.run(_write(old_generation(stand), scene.class_id, scene.queue[0][1]))
     assert (stale.accepted, stale.reason) == (False, "stale-generation")
     future = asyncio.run(_write(coordinator()["registered"]["generation"] + 1000, scene.class_id, scene.queue[0][1]))
     assert (future.accepted, future.reason) == (False, "unregistered-generation")
     assert scene.assignments() == []
-    rows = history(0)[-4:]
+    rows = history(before)
     assert [(r["accepted"], r["reason"]) for r in rows if r["class_id"] == scene.class_id] == [
         (False, "stale-generation"),
         (False, "unregistered-generation"),

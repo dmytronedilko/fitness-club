@@ -115,6 +115,24 @@ class Hub:
             for conn in list(peers):
                 conn.close(code, reason)
 
+    async def close_gradually(self, code: int, reason: str, over_s: float, step_s: float = 0.25) -> int:
+        """Close every connection with `code`, a slice every `step_s`, spread over `over_s` seconds.
+
+        All clients get the same code, but they do not all reconnect in the same moment (a herd that would
+        fall on the other gateway). Returns the number of connections that were closed.
+        """
+        conns = [conn for peers in list(self.by_user.values()) for conn in list(peers)]
+        slices = max(1, round(over_s / step_s))
+        size = -(-len(conns) // slices) or 1
+        for start in range(0, len(conns), size):
+            for conn in conns[start : start + size]:
+                conn.close(code, reason)
+            await asyncio.sleep(step_s)
+        return len(conns)
+
+    def count_open(self) -> int:
+        return sum(len(peers) for peers in self.by_user.values())
+
     def depth_now(self) -> int:
         return max((c.queue.qsize() for peers in self.by_user.values() for c in peers), default=0)
 

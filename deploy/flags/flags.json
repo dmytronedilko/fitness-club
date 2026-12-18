@@ -16,6 +16,14 @@
         "off": false
       },
       "defaultVariant": "off"
+    },
+    "paired-enrollment": {
+      "state": "ENABLED",
+      "variants": {
+        "on": true,
+        "off": false
+      },
+      "defaultVariant": "on"
     }
   }
 }

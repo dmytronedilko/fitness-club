@@ -46,6 +46,8 @@ class Seats:
     offered: int
     waiting: int
 
+    needed: int = 1  # seats the newcomer asks for: 1, or 2 for a paired enrollment
+
     @property
     def free(self) -> int:
         """Seats a newcomer may take now.
@@ -59,8 +61,11 @@ class Seats:
 
 
 def decide(seats: Seats, on_full: OnFull) -> Status | None:
-    """Status of the new enrollment, or None when there is no seat and the user will not wait."""
-    if seats.free > 0:
+    """Status of the new enrollment, or None when there is no seat and the user will not wait.
+
+    A paired enrollment needs two seats at once: with one free seat it waits (or is refused), it does not take half.
+    """
+    if seats.free >= seats.needed:
         return Status.ENROLLED
     if on_full is OnFull.WAITLIST:
         return Status.WAITING

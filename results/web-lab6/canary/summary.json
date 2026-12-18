@@ -1,0 +1,69 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T04:31:23+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.2,
+      2.5,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "previous_revision": "77f8fe4",
+  "canary": {
+    "weight_20": {
+      "requests": 1000,
+      "by_pool": {
+        "app": 780,
+        "canary": 220
+      },
+      "canary_share_of_requests_percent": 22.0,
+      "canary_share_of_clients_percent": 22.0,
+      "clients_seen_on_both_pools": 0,
+      "app_versions": {
+        "none": 780,
+        "v0.5-canary": 220
+      },
+      "errors_5xx_by_pool": {}
+    },
+    "weight_0_rollback_of_the_canary": {
+      "requests": 200,
+      "by_pool": {
+        "app": 200
+      },
+      "canary_share_of_requests_percent": 0.0,
+      "canary_share_of_clients_percent": 0.0,
+      "clients_seen_on_both_pools": 0,
+      "app_versions": {
+        "none": 200
+      },
+      "errors_5xx_by_pool": {}
+    },
+    "weight_100": {
+      "requests": 200,
+      "by_pool": {
+        "canary": 200
+      },
+      "canary_share_of_requests_percent": 100.0,
+      "canary_share_of_clients_percent": 100.0,
+      "clients_seen_on_both_pools": 0,
+      "app_versions": {
+        "v0.5-canary": 200
+      },
+      "errors_5xx_by_pool": {}
+    },
+    "passed": true
+  },
+  "flags": {
+    "service_up": 201,
+    "service_down_same_instance_last_known_value": 201,
+    "service_down_new_instance_default": 409,
+    "service_back_after_s": 0.27,
+    "service_back_status": 201,
+    "switched_off_in_file_effective_after_s": 2.03,
+    "switched_off_status": 409,
+    "passed": true
+  },
+  "passed": true
+}

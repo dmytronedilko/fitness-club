@@ -446,6 +446,7 @@ components:
         class_id: {type: string}
         user_id: {type: string}
         status: {type: string, enum: [enrolled, waiting]}
+        seats: {type: integer, enum: [2], description: "Лише для парного запису (з версії 0.5.0); немає поля — одне місце. Споживач попередньої версії поле пропускає"}
     SeatOfferedData:
       type: object
       required: [enrollment_id, class_id, user_id, offer_expires_at]

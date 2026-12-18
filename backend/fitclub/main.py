@@ -9,6 +9,7 @@ import uvicorn
 from fastapi import FastAPI
 
 from .platform import config
+from .platform.jsonlog import log
 
 
 def _api() -> FastAPI:
@@ -24,11 +25,50 @@ def _compute() -> FastAPI:
 
 
 def _serve_compute() -> None:
-    from .compute.server import DrainingServer
+    from .platform.draining import DrainingServer
 
     app = _compute()
     server_config = uvicorn.Config(app, host="0.0.0.0", port=config.PORT, access_log=False)
     DrainingServer(server_config, idle=app.state.turnstile.engine.idle).run()
+
+
+def _serve_api() -> None:
+    from .platform import metrics
+    from .platform.draining import DrainingServer
+
+    server_config = uvicorn.Config(
+        _api(),
+        host="0.0.0.0",
+        port=config.PORT,
+        access_log=False,
+        timeout_graceful_shutdown=int(config.SHUTDOWN_TIMEOUT_S),
+    )
+    DrainingServer(server_config, idle=lambda: metrics.in_flight_count() == 0, name="api").run()
+
+
+def _serve_gateway() -> None:
+    from .platform.draining import DrainingServer
+    from .realtime import gateway
+    from .realtime.hub import CLOSE_RESTART
+
+    async def close_connections() -> None:
+        closed = await gateway.hub.close_gradually(CLOSE_RESTART, "gateway restarts", config.DRAIN_CLOSE_S)
+        log("gateway.closed_on_drain", connections=closed, code=CLOSE_RESTART)
+
+    # protocol-level pings keep the connection alive through nginx and find a peer that has gone (Д5.5)
+    beat = config.WS_HEARTBEAT_S or None
+    server_config = uvicorn.Config(
+        gateway.create_app(),
+        host="0.0.0.0",
+        port=config.PORT,
+        access_log=False,
+        ws_ping_interval=beat,
+        ws_ping_timeout=config.WS_PING_TIMEOUT_S if beat else None,
+        timeout_graceful_shutdown=int(config.SHUTDOWN_TIMEOUT_S),
+    )
+    DrainingServer(
+        server_config, idle=lambda: gateway.hub.count_open() == 0, name="gateway", on_drain=close_connections
+    ).run()
 
 
 def _gateway() -> FastAPI:
@@ -83,17 +123,10 @@ def main(role: str | None = None) -> None:
     role = role or config.ROLE
     if role == "compute":
         _serve_compute()
+    elif role == "api":
+        _serve_api()
     elif role == "gateway":
-        # protocol-level pings keep the connection alive through nginx and find a peer that has gone (Д5.5)
-        beat = config.WS_HEARTBEAT_S or None
-        uvicorn.run(
-            _gateway(),
-            host="0.0.0.0",
-            port=config.PORT,
-            access_log=False,
-            ws_ping_interval=beat,
-            ws_ping_timeout=config.WS_PING_TIMEOUT_S if beat else None,
-        )
+        _serve_gateway()
     elif role in HTTP_ROLES:
         uvicorn.run(HTTP_ROLES[role](), host="0.0.0.0", port=config.PORT, access_log=False)
     elif role in PROCESS_ROLES:

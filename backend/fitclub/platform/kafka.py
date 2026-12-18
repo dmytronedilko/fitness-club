@@ -1,5 +1,6 @@
 """Thin helpers over Kafka (aiokafka) for the publisher, the worker and the gateways."""
 
+import asyncio
 import json
 from collections.abc import Awaitable, Callable
 
@@ -27,11 +28,17 @@ async def send(
     )
 
 
-async def consume(topic: str, group_id: str, handle: Callable[[ConsumerRecord], Awaitable[None]]) -> None:
+async def consume(
+    topic: str,
+    group_id: str,
+    handle: Callable[[ConsumerRecord], Awaitable[None]],
+    stop: asyncio.Event | None = None,
+) -> None:
     """Read `topic` in `group_id`; the offset is committed only after `handle` returned.
 
     If `handle` raises, the offset is not committed and the process stops: after a restart the
-    message comes again.
+    message comes again. With `stop` the loop ends when the event is set, but only BETWEEN messages: the message
+    that is being handled is finished and committed first (graceful end, lab 6 O6.3).
     """
     consumer = AIOKafkaConsumer(
         topic,
@@ -42,8 +49,16 @@ async def consume(topic: str, group_id: str, handle: Callable[[ConsumerRecord], 
     )
     await consumer.start()
     try:
-        async for record in consumer:
-            await handle(record)
-            await consumer.commit()
+        if stop is None:
+            async for record in consumer:
+                await handle(record)
+                await consumer.commit()
+        else:
+            while not stop.is_set():
+                batch = await consumer.getmany(timeout_ms=500, max_records=1)
+                for records in batch.values():
+                    for record in records:
+                        await handle(record)
+                        await consumer.commit()
     finally:
         await consumer.stop()

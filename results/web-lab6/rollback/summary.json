@@ -1,0 +1,64 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T04:17:28+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.1,
+      2.4,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "previous_revision": "77f8fe4",
+  "schema_at_start": {
+    "seats_nullable": "NO",
+    "migrations_from_013": "013,014,015",
+    "rows_with_null_seats": 0
+  },
+  "previous_after_contract": {
+    "enroll_status": 201,
+    "works": true,
+    "seats_written_by_default": "1",
+    "reason": "the INSERT of the previous version does not name `seats`: DEFAULT 1 of 015 fills it"
+  },
+  "before_rollback_without_procedure": {
+    "counter_enrolled": 3,
+    "seats_of_enrolled_rows": 3,
+    "consistent": true
+  },
+  "schema_after_step_back": {
+    "seats_nullable": "YES",
+    "migrations_from_013": "013,014",
+    "rows_with_null_seats": 0
+  },
+  "previous_after_step_back": {
+    "enroll_status": 201,
+    "cancel_paired_status": 200,
+    "class_after_cancelling_the_pair": {
+      "counter_enrolled": 2,
+      "seats_of_enrolled_rows": 1,
+      "consistent": false
+    }
+  },
+  "procedure": {
+    "new_paired_requests_with_flag_off": 409,
+    "paired_rows_left": 0,
+    "class_before_step_back": {
+      "counter_enrolled": 1,
+      "seats_of_enrolled_rows": 1,
+      "consistent": true
+    },
+    "class_after_previous_version_worked": {
+      "counter_enrolled": 0,
+      "seats_of_enrolled_rows": 0,
+      "consistent": true
+    }
+  },
+  "schema_at_end": {
+    "seats_nullable": "NO",
+    "migrations_from_013": "013,014,015",
+    "rows_with_null_seats": 0
+  },
+  "passed": true
+}

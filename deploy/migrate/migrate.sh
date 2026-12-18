@@ -4,6 +4,7 @@
 #   migrate.sh            apply every pending migrations/NNN_name.sql in order
 #   migrate.sh --to 005   stop after version 005 (lab 6: expand without contract)
 #   migrate.sh --list     show applied and pending versions
+#   migrations/pre/NNN.sh runs before migration NNN (a batched backfill); it must be safe to repeat
 #
 # Runs in the postgres image (it has psql): see the `migrate` service in compose.yaml.
 # Environment: DATABASE_URL (postgresql://user:pass@host:5432/db), MIGRATIONS_DIR (/migrations).
@@ -50,6 +51,8 @@ for file in "$DIR"/[0-9][0-9][0-9]_*.sql; do
     break
   fi
   [ "$state" = applied ] && continue
+  # a step that needs data prepared first (the backfill before a CONTRACT migration) has migrations/pre/NNN.sh
+  [ -f "$DIR/pre/$version.sh" ] && sh "$DIR/pre/$version.sh"
   record="INSERT INTO schema_migrations (version, name) VALUES ('$version', '$name')"
   case "$name" in
     *.notx.sql) sql -f "$file" && sql -c "$record" ;;

@@ -13,7 +13,7 @@ import uuid
 from fastapi import FastAPI, Request, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
-from . import config, metrics, problems
+from . import config, lifecycle, metrics, problems
 from .jsonlog import log
 
 _SANE_ID = re.compile(r"[A-Za-z0-9._:-]{1,128}")
@@ -70,6 +70,9 @@ async def observe(request: Request, call_next: RequestResponseEndpoint) -> Respo
 
     response.headers["X-Request-ID"] = request_id
     response.headers["X-Instance"] = config.INSTANCE
+    response.headers["X-App-Version"] = config.APP_VERSION
+    if lifecycle.is_draining():
+        response.headers["Connection"] = "close"  # a keep-alive connection must not carry the next request here
     response.headers["Server-Timing"] = f"app;dur={elapsed * 1000:.1f}"
     return response
 

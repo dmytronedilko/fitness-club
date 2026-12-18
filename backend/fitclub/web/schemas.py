@@ -65,6 +65,9 @@ class Enrollment(BaseModel):
     version: int
     created_at: Moment
     gym_class: ClassSummary
+    # added in lab 6; a client of the previous version does not read them
+    seats: int = 1
+    partner_user_id: str | None = None
 
 
 class EnrollmentPage(BaseModel):
@@ -79,6 +82,8 @@ class EnrollmentCreate(BaseModel):
     class_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")]
     on_full: OnFull = OnFull.REJECT
     payment: Payment = Payment.MEMBERSHIP
+    # lab 6: the second person of a paired training (two seats). A request without it takes one seat, as before.
+    partner_user_id: Annotated[str | None, Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")] = None
 
 
 class EnrollmentUpdate(BaseModel):

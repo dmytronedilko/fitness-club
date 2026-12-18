@@ -1,0 +1,11 @@
+{
+  "contract": "web.openapi.yaml 0.4.0 (the client before paired enrollments)",
+  "enrollment_required": ["id", "class_id", "status", "payment", "price", "queue_position", "offer_expires_at", "note", "version", "created_at", "gym_class"],
+  "requests": [
+    {"name": "take the last seat", "method": "POST", "path": "/v1/enrollments", "body": {"class_id": "$class"}, "status": 201, "enrollment": {"status": "enrolled"}},
+    {"name": "take with payment single", "method": "POST", "path": "/v1/enrollments", "body": {"class_id": "$class", "payment": "single"}, "user": "second", "status": 201, "enrollment": {"status": "enrolled"}},
+    {"name": "full class is refused", "method": "POST", "path": "/v1/enrollments", "body": {"class_id": "$class"}, "user": "third", "status": 409, "problem": "class-full"},
+    {"name": "join the waiting list", "method": "POST", "path": "/v1/enrollments", "body": {"class_id": "$class", "on_full": "waitlist"}, "user": "third", "status": 201, "enrollment": {"status": "waiting", "queue_position": 1}},
+    {"name": "unknown field is still refused", "method": "POST", "path": "/v1/enrollments", "body": {"class_id": "$class", "status": "enrolled"}, "user": "fourth", "status": 422}
+  ]
+}

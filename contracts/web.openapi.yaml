@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: FitClub — Web API
-  version: 0.4.0
+  version: 0.5.0
   description: |
     API відвідувача й тренера, доступний через nginx (`app-a`, `app-b`).
     Помилки — Problem Details (RFC 9457, `application/problem+json`).
@@ -390,7 +390,7 @@ paths:
         після фіксації. Якщо місця немає, за `on_full: reject` (типово) відповідь — 409
         `class-full`, за `on_full: waitlist` створюється запис у стані `waiting`.
         Інші причини 409: `already-enrolled`, `class-started`, `class-cancelled`,
-        `membership-not-usable`. Власник — користувач сесії або токена; поле власника в тілі — 422.
+        `membership-not-usable`, `paired-enrollment-disabled`. Власник — користувач сесії або токена; поле власника в тілі — 422.
 
         `Idempotency-Key` обов'язковий (немає — 400). Ключ, відбиток тіла й відповідь зберігаються в
         транзакції предметної зміни на 24 години. Повтор із тим самим тілом повертає збережену
@@ -1108,6 +1108,14 @@ components:
           format: date-time
         gym_class:
           $ref: "#/components/schemas/ClassSummary"
+        seats:
+          type: integer
+          enum: [1, 2]
+          default: 1
+          description: Скільки місць займає запис; 2 — парне тренування (з версії 0.5.0, клієнт попередньої версії поле не читає)
+        partner_user_id:
+          type: [string, "null"]
+          description: Друга людина парного запису (з версії 0.5.0)
     EnrollmentPage:
       type: object
       required: [items, next_cursor]
@@ -1135,6 +1143,14 @@ components:
           type: string
           enum: [membership, single]
           default: membership
+        partner_user_id:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,128}$"
+          description: |
+            Парне тренування: запис займає два місця. Без поля запис займає одне місце, як у попередній версії.
+            Приймається, лише поки ввімкнено прапорець `paired-enrollment` (інакше 409 `paired-enrollment-disabled`);
+            партнер — інший існуючий користувач (інакше 422 `invalid-partner`). Парний запис, якому не вистачає двох
+            вільних місць, чекає в черзі: чергу не обганяють.
     EnrollmentUpdate:
       type: object
       additionalProperties: false

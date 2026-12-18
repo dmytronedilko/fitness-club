@@ -25,7 +25,7 @@ from aiokafka.structs import ConsumerRecord
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from ..platform import config, db, kafka, metrics, middleware, problems, service, sessions_ref, telemetry
+from ..platform import config, db, kafka, lifecycle, metrics, middleware, problems, service, sessions_ref, telemetry
 from ..platform.jsonlog import log
 from ..platform.problems import Problem
 from . import feed, routes
@@ -181,6 +181,10 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         await websocket.close(code=CLOSE_POLICY)
         return
     await websocket.accept()
+    if lifecycle.is_draining():  # the gateway is going down: the client goes to the other one at once
+        hub.counters["refused"] += 1
+        await websocket.close(code=CLOSE_RESTART, reason="gateway restarts")
+        return
     await _register(conn)
     log("ws.opened", user=conn.user_id, session=conn.session_ref[:16])
     hello = {"type": "hello", "gateway": config.INSTANCE, "heartbeat_s": config.WS_HEARTBEAT_S}

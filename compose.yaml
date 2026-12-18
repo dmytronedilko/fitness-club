@@ -1,12 +1,12 @@
 # FitClub: one Compose file for the whole product. Processes are grouped by profiles:
-#   core   - Web API behind nginx, DPC API, outbox publisher, worker, membership simulator
+#   core   - Web API behind nginx, DPC API, outbox publisher, worker, membership simulator, flagd (feature flags)
 #   rt     - WebSocket gateways and the notification router
 #   ray    - Ray head and two Ray workers
 #   spark  - Spark master, two workers, job runner, history server
 #   stream - Spark Structured Streaming job (brings Spark master and workers)
 #   coord  - etcd and the two seat allocators
 #   obs    - OpenTelemetry collector, Jaeger, Prometheus, Grafana
-#   extras - Redis, Keycloak, flagd, canary instance, extra Ray worker, Kafka UI
+#   extras - Redis, Keycloak, canary instance, extra Ray worker, Kafka UI
 # Postgres, Kafka, migrate and kafka-init belong to every profile that needs them.
 #
 #   cp .env.example .env
@@ -66,6 +66,10 @@ x-app: &app
     LEASE_TTL_S: ${LEASE_TTL_S:-5}
     FENCING: ${FENCING:-on}
     SEAT_ALLOCATOR: ${SEAT_ALLOCATOR:-local}
+    APP_VERSION: ${APP_VERSION:-dev}
+    FLAGS_CACHE_S: ${FLAGS_CACHE_S:-2}
+    FLAG_PAIRED_ENROLLMENT: ${FLAG_PAIRED_ENROLLMENT:-off}
+    SHUTDOWN_TIMEOUT_S: ${SHUTDOWN_TIMEOUT_S:-20}
     EXTERNAL_TIMEOUT_S: ${EXTERNAL_TIMEOUT_S:-8}
     OPERATION_RETRY_AFTER_S: ${OPERATION_RETRY_AFTER_S:-2}
     PUBLISH_BATCH: ${PUBLISH_BATCH:-50}
@@ -541,7 +545,7 @@ services:
       - "${KEYCLOAK_PORT:-8180}:8180"
 
   flags:
-    profiles: [extras]
+    profiles: [core, extras]
     image: ghcr.io/open-feature/flagd:v0.18.0
     command: ["start", "--uri", "file:/etc/flagd/flags.json"]
     volumes:
@@ -558,6 +562,7 @@ services:
       <<: *app-env
       ROLE: api
       INSTANCE: app-canary
+      APP_VERSION: ${CANARY_VERSION:-canary}
     healthcheck: *http-healthcheck
     depends_on: *after-db
 

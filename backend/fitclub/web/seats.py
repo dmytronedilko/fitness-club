@@ -15,7 +15,7 @@ from psycopg.errors import UniqueViolation
 
 from ..domain import enrollment as rules
 from ..domain import time_rules
-from ..platform import config, outbox
+from ..platform import config, flags, outbox
 from ..platform.problems import Problem
 from . import schemas
 
@@ -79,6 +79,25 @@ async def _has_place(conn: AsyncConnection, user_id: str, class_id: str) -> bool
     return row is not None
 
 
+async def _needed(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate) -> int:
+    """Seats the request asks for. A request without a partner takes one seat (a client of the previous version).
+
+    A partner is accepted only while the flag `paired-enrollment` is on, and must be another existing user.
+    """
+    if body.partner_user_id is None:
+        return 1
+    if not await flags.enabled("paired-enrollment", user_id):
+        raise Problem(
+            409, "paired-enrollment-disabled", "Paired enrollment is not available", "The feature is switched off"
+        )
+    if body.partner_user_id == user_id:
+        raise Problem(422, "invalid-partner", "The partner must be another person")
+    found = await (await conn.execute("SELECT 1 FROM app_user WHERE id = %s", (body.partner_user_id,))).fetchone()
+    if found is None:
+        raise Problem(422, "invalid-partner", "The partner does not exist")
+    return 2
+
+
 async def _insert(
     conn: AsyncConnection,
     user_id: str,
@@ -86,12 +105,14 @@ async def _insert(
     gym_class: dict[str, Any],
     status: rules.Status,
     queue_pos: int | None,
+    needed: int = 1,
 ) -> str:
     enrollment_id = str(uuid.uuid4())
     try:
         await conn.execute(
-            """INSERT INTO enrollment (id, user_id, class_id, status, payment, price_kopecks, currency, queue_pos)
-               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+            """INSERT INTO enrollment (id, user_id, class_id, status, payment, price_kopecks, currency, queue_pos,
+                                      seats, partner_user_id)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
             (
                 enrollment_id,
                 user_id,
@@ -101,6 +122,8 @@ async def _insert(
                 rules.price_kopecks(body.payment, gym_class["price_kopecks"]),
                 gym_class["currency"],
                 queue_pos,
+                needed,
+                body.partner_user_id,
             ),
         )
     except UniqueViolation as error:
@@ -112,7 +135,13 @@ async def _insert(
         "enrollment.created",
         enrollment_id,
         1,
-        {"enrollment_id": enrollment_id, "class_id": body.class_id, "user_id": user_id, "status": str(status.value)},
+        {
+            "enrollment_id": enrollment_id,
+            "class_id": body.class_id,
+            "user_id": user_id,
+            "status": str(status.value),
+            **({"seats": needed} if needed > 1 else {}),
+        },
     )
     return enrollment_id
 
@@ -124,16 +153,17 @@ async def take(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCrea
     class, `conditional` takes the seat with one conditional UPDATE. `unprotected` exists for the
     comparison and applies only to classes created with guarded = false.
     """
+    needed = await _needed(conn, user_id, body)
     if config.INVARIANT_MODE == "conditional":
-        return await _take_conditionally(conn, user_id, body)
+        return await _take_conditionally(conn, user_id, body, needed)
     if config.INVARIANT_MODE == "unprotected":
         row = await (await conn.execute("SELECT guarded FROM gym_class WHERE id = %s", (body.class_id,))).fetchone()
         if row is not None and not row["guarded"]:
-            return await _take_unprotected(conn, user_id, body)
-    return await _take_locked(conn, user_id, body)
+            return await _take_unprotected(conn, user_id, body, needed)
+    return await _take_locked(conn, user_id, body, needed)
 
 
-async def _take_locked(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate) -> str:
+async def _take_locked(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate, needed: int = 1) -> str:
     gym_class = await lock_class(conn, body.class_id)
     if gym_class is None:
         raise _not_found()
@@ -153,39 +183,43 @@ async def _take_locked(conn: AsyncConnection, user_id: str, body: schemas.Enroll
     if body.payment is rules.Payment.MEMBERSHIP:
         await _check_membership(conn, user_id, gym_class)
 
-    seats = rules.Seats(gym_class["capacity"], gym_class["enrolled"], gym_class["offered"], queue["waiting"])
+    seats = rules.Seats(
+        gym_class["capacity"], gym_class["enrolled"], gym_class["offered"], queue["waiting"], needed=needed
+    )
     status = rules.decide(seats, body.on_full)
     if status is None:
         raise _full()
     if status is rules.Status.ENROLLED:
-        await conn.execute("UPDATE gym_class SET enrolled = enrolled + 1 WHERE id = %s", (body.class_id,))
+        await conn.execute("UPDATE gym_class SET enrolled = enrolled + %s WHERE id = %s", (needed, body.class_id))
     position = queue["next_pos"] if status is rules.Status.WAITING else None
-    return await _insert(conn, user_id, body, gym_class, status, position)
+    return await _insert(conn, user_id, body, gym_class, status, position, needed)
 
 
-async def _take_conditionally(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate) -> str:
+async def _take_conditionally(
+    conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate, needed: int = 1
+) -> str:
     # The check and the increment are one statement. If another transaction changed the row
     # meanwhile, PostgreSQL re-evaluates the condition on the new version of the row.
     gym_class = await (
         await conn.execute(
-            """UPDATE gym_class c SET enrolled = c.enrolled + 1
+            """UPDATE gym_class c SET enrolled = c.enrolled + %(n)s
                  FROM club
-                WHERE club.id = c.club_id AND c.id = %s
+                WHERE club.id = c.club_id AND c.id = %(class)s
                   AND NOT c.cancelled AND c.starts_at > clock_timestamp()
-                  AND c.enrolled + c.offered < c.capacity
+                  AND c.enrolled + c.offered + %(n)s <= c.capacity
                   AND NOT EXISTS (SELECT 1 FROM enrollment w WHERE w.class_id = c.id AND w.status = 'waiting')
                RETURNING c.starts_at, c.price_kopecks, c.currency, club.tz""",
-            (body.class_id,),
+            {"n": needed, "class": body.class_id},
         )
     ).fetchone()
     if gym_class is not None:
         if body.payment is rules.Payment.MEMBERSHIP:
             await _check_membership(conn, user_id, gym_class)  # a refusal rolls the increment back
-        return await _insert(conn, user_id, body, gym_class, rules.Status.ENROLLED, None)
+        return await _insert(conn, user_id, body, gym_class, rules.Status.ENROLLED, None, needed)
 
     # No seat was taken. Find out why; only joining the queue needs the lock, a refusal does not.
     if body.on_full is rules.OnFull.WAITLIST:
-        return await _take_locked(conn, user_id, body)
+        return await _take_locked(conn, user_id, body, needed)
     gym_class = await (await conn.execute(_CLASS, (body.class_id,))).fetchone()
     if gym_class is None:
         raise _not_found()
@@ -195,19 +229,22 @@ async def _take_conditionally(conn: AsyncConnection, user_id: str, body: schemas
     raise _full()
 
 
-async def _take_unprotected(conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate) -> str:
+async def _take_unprotected(
+    conn: AsyncConnection, user_id: str, body: schemas.EnrollmentCreate, needed: int = 1
+) -> str:
     # deliberately wrong: the check and the write are separate, with a pause between them
     gym_class = await (await conn.execute(_CLASS, (body.class_id,))).fetchone()
     await _check_open(conn, gym_class)
-    if gym_class["enrolled"] + gym_class["offered"] >= gym_class["capacity"]:
+    if gym_class["enrolled"] + gym_class["offered"] + needed > gym_class["capacity"]:
         raise _full()
     await asyncio.sleep(config.RACE_WINDOW_MS / 1000)
-    await conn.execute("UPDATE gym_class SET enrolled = enrolled + 1 WHERE id = %s", (body.class_id,))
-    return await _insert(conn, user_id, body, gym_class, rules.Status.ENROLLED, None)
+    await conn.execute("UPDATE gym_class SET enrolled = enrolled + %s WHERE id = %s", (needed, body.class_id))
+    return await _insert(conn, user_id, body, gym_class, rules.Status.ENROLLED, None, needed)
 
 
 async def offer_free_seats(conn: AsyncConnection, class_id: str) -> list[str]:
-    """Offer every free seat to the head of the queue, one person per seat.
+    """Offer the free seats to the head of the queue, strictly in order: a paired enrollment at the head waits until
+    two seats are free, nobody overtakes it.
 
     The caller holds the lock of the class row. Returns the ids of the enrollments that got an offer.
     """
@@ -217,19 +254,20 @@ async def offer_free_seats(conn: AsyncConnection, class_id: str) -> list[str]:
     while True:
         row = await (
             await conn.execute(
-                """WITH seat AS (
-                       UPDATE gym_class c SET offered = c.offered + 1
+                """WITH head AS (
+                       SELECT id, coalesce(seats, 1) AS n FROM enrollment
+                        WHERE class_id = %(class)s AND status = 'waiting' ORDER BY queue_pos LIMIT 1),
+                   seat AS (
+                       UPDATE gym_class c SET offered = c.offered + head.n
+                         FROM head
                         WHERE c.id = %(class)s
                           AND NOT c.cancelled AND c.starts_at > clock_timestamp()
-                          AND c.enrolled + c.offered < c.capacity
-                          AND EXISTS (SELECT 1 FROM enrollment w WHERE w.class_id = c.id AND w.status = 'waiting')
+                          AND c.enrolled + c.offered + head.n <= c.capacity
                        RETURNING c.id)
                    UPDATE enrollment e
                       SET status = 'offered', offer_expires_at = clock_timestamp() + %(ttl)s, version = e.version + 1
                      FROM seat
-                    WHERE e.id = (SELECT id FROM enrollment
-                                   WHERE class_id = %(class)s AND status = 'waiting'
-                                   ORDER BY queue_pos LIMIT 1)
+                    WHERE e.id = (SELECT id FROM head)
                    RETURNING e.id, e.user_id, e.version, e.offer_expires_at""",
                 {"class": class_id, "ttl": time_rules.OFFER_TTL},
             )
@@ -255,7 +293,10 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_
     """Cancel an enrollment and pass the seat it held on. Cancelling again changes nothing (Д2.5)."""
     await lock_class(conn, class_id)
     row = await (
-        await conn.execute("SELECT status FROM enrollment WHERE id = %s AND user_id = %s", (enrollment_id, user_id))
+        await conn.execute(
+            "SELECT status, coalesce(seats, 1) AS seats FROM enrollment WHERE id = %s AND user_id = %s",
+            (enrollment_id, user_id),
+        )
     ).fetchone()
     if row is None:
         raise Problem(404, "enrollment-not-found", "Enrollment not found")
@@ -288,9 +329,9 @@ async def cancel(conn: AsyncConnection, enrollment_id: str, class_id: str, user_
             key=class_id,
         )
     if status is rules.Status.ENROLLED:
-        await conn.execute("UPDATE gym_class SET enrolled = enrolled - 1 WHERE id = %s", (class_id,))
+        await conn.execute("UPDATE gym_class SET enrolled = enrolled - %s WHERE id = %s", (row["seats"], class_id))
     elif status is rules.Status.OFFERED:
-        await conn.execute("UPDATE gym_class SET offered = offered - 1 WHERE id = %s", (class_id,))
+        await conn.execute("UPDATE gym_class SET offered = offered - %s WHERE id = %s", (row["seats"], class_id))
     if status is not rules.Status.WAITING:
         await offer_free_seats(conn, class_id)
 
@@ -310,13 +351,14 @@ async def accept(
                   AND (%(versions)s::int[] IS NULL OR e.version = ANY (%(versions)s))
                   AND e.status = 'offered' AND e.offer_expires_at > clock_timestamp()
                   AND NOT c.cancelled AND c.starts_at > clock_timestamp()
-               RETURNING e.id""",
+               RETURNING e.id, coalesce(e.seats, 1) AS seats""",
             {"id": enrollment_id, "user": user_id, "versions": versions},
         )
     ).fetchone()
     if written is not None:
         await conn.execute(
-            "UPDATE gym_class SET offered = offered - 1, enrolled = enrolled + 1 WHERE id = %s", (class_id,)
+            "UPDATE gym_class SET offered = offered - %(n)s, enrolled = enrolled + %(n)s WHERE id = %(id)s",
+            {"n": written["seats"], "id": class_id},
         )
         return
 
@@ -398,13 +440,14 @@ async def expire_offers(conn: AsyncConnection) -> int:
                 await conn.execute(
                     """UPDATE enrollment SET status = 'expired', offer_expires_at = NULL, version = version + 1
                         WHERE class_id = %s AND status = 'offered' AND offer_expires_at <= clock_timestamp()
-                       RETURNING id, user_id, version""",
+                       RETURNING id, user_id, version, coalesce(seats, 1) AS seats""",
                     (found["class_id"],),
                 )
             ).fetchall()
             if closed:
                 await conn.execute(
-                    "UPDATE gym_class SET offered = offered - %s WHERE id = %s", (len(closed), found["class_id"])
+                    "UPDATE gym_class SET offered = offered - %s WHERE id = %s",
+                    (sum(gone["seats"] for gone in closed), found["class_id"]),
                 )
                 for gone in closed:
                     await outbox.add(
@@ -443,16 +486,22 @@ async def apply_assignment(conn: AsyncConnection, data: dict[str, Any], lamport:
     if marked is None:
         return "duplicate"
     gym_class = await lock_class(conn, data["class_id"])
-    row = await (await conn.execute("SELECT status FROM enrollment WHERE id = %s", (data["enrollment_id"],))).fetchone()
+    row = await (
+        await conn.execute(
+            "SELECT status, coalesce(seats, 1) AS seats FROM enrollment WHERE id = %s", (data["enrollment_id"],)
+        )
+    ).fetchone()
     outcome = "offered"
     if gym_class is None or row is None or row["status"] != rules.Status.WAITING:
         outcome = "not-waiting"
     elif gym_class["cancelled"] or time_rules.has_started(await database_now(conn), gym_class["starts_at"]):
         outcome = "class-closed"
-    elif gym_class["enrolled"] + gym_class["offered"] >= gym_class["capacity"]:
+    elif gym_class["enrolled"] + gym_class["offered"] + row["seats"] > gym_class["capacity"]:
         outcome = "no-free-seat"
     else:
-        await conn.execute("UPDATE gym_class SET offered = offered + 1 WHERE id = %s", (data["class_id"],))
+        await conn.execute(
+            "UPDATE gym_class SET offered = offered + %s WHERE id = %s", (row["seats"], data["class_id"])
+        )
         offer = await (
             await conn.execute(
                 """UPDATE enrollment

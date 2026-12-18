@@ -317,17 +317,19 @@ async def main(stop: asyncio.Event) -> None:
     telemetry.install()
     await db.open_pool()
     _http = httpx.AsyncClient()
-    consuming = asyncio.create_task(kafka.consume(outbox.DOMAIN_EVENTS, config.GROUP_ID, handle))
-    seating = asyncio.create_task(kafka.consume(outbox.SEAT_EVENTS, f"{config.GROUP_ID}-seats", handle))
-    waiting = asyncio.create_task(stop.wait())
+    consuming = asyncio.create_task(kafka.consume(outbox.DOMAIN_EVENTS, config.GROUP_ID, handle, stop))
+    seating = asyncio.create_task(kafka.consume(outbox.SEAT_EVENTS, f"{config.GROUP_ID}-seats", handle, stop))
     try:
-        await asyncio.wait({consuming, seating, waiting}, return_when=asyncio.FIRST_COMPLETED)
-        for task in (consuming, seating):
-            if task.done():
+        # SIGTERM sets `stop`: the consumers finish the message in hand, commit it and end by themselves
+        done, _ = await asyncio.wait({consuming, seating}, return_when=asyncio.FIRST_COMPLETED)
+        if not stop.is_set():
+            for task in done:
                 task.result()  # a crash of a consumer is not hidden: the process ends and Docker restarts it
+        _, late = await asyncio.wait({consuming, seating}, timeout=config.SHUTDOWN_TIMEOUT_S)
+        if late:
+            log("worker.shutdown_timeout", unfinished=len(late))
     finally:
         consuming.cancel()
         seating.cancel()
-        waiting.cancel()
         await _http.aclose()
         await db.close_pool()

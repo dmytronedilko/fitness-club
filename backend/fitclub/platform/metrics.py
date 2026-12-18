@@ -50,6 +50,12 @@ def in_flight() -> Iterator[None]:
             _in_flight -= 1
 
 
+def in_flight_count() -> int:
+    """Requests being served right now (the drain of an instance waits for this to become 0)."""
+    with _lock:
+        return _in_flight
+
+
 def observe(method: str, route: str, status: int, seconds: float) -> None:
     with _lock:
         _requests[(method, route, status)] += 1

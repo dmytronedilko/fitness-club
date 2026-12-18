@@ -6,9 +6,9 @@ import signal
 import pytest
 import uvicorn
 
-from fitclub.compute import server as srv
 from fitclub.compute.entries import Turnstile
 from fitclub.platform import config, lifecycle
+from fitclub.platform import draining as srv
 from fitclub.platform.problems import Problem
 
 
@@ -67,3 +67,23 @@ def test_new_requests_get_503_while_draining():
         asyncio.run(turnstile.accept(None, 0.0))  # refused before the body or the database is touched
     assert refused.value.status == 503
     assert turnstile.engine.counts() == (0, 0)
+
+
+def test_on_drain_runs_once_and_the_name_is_used_in_the_log(capsys):
+    ran = []
+
+    async def on_drain():
+        ran.append(1)
+
+    async def ticks():
+        server = srv.DrainingServer(
+            uvicorn.Config(app=lambda *_: None), idle=lambda: False, name="gateway", on_drain=on_drain
+        )
+        server.handle_exit(signal.SIGTERM, None)
+        await server.on_tick(1)
+        await server.on_tick(2)
+        await asyncio.sleep(0)
+
+    asyncio.run(ticks())
+    assert ran == [1]
+    assert "gateway.draining_started" in capsys.readouterr().out
