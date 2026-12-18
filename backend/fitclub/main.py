@@ -83,6 +83,17 @@ def main(role: str | None = None) -> None:
     role = role or config.ROLE
     if role == "compute":
         _serve_compute()
+    elif role == "gateway":
+        # protocol-level pings keep the connection alive through nginx and find a peer that has gone (Д5.5)
+        beat = config.WS_HEARTBEAT_S or None
+        uvicorn.run(
+            _gateway(),
+            host="0.0.0.0",
+            port=config.PORT,
+            access_log=False,
+            ws_ping_interval=beat,
+            ws_ping_timeout=config.WS_PING_TIMEOUT_S if beat else None,
+        )
     elif role in HTTP_ROLES:
         uvicorn.run(HTTP_ROLES[role](), host="0.0.0.0", port=config.PORT, access_log=False)
     elif role in PROCESS_ROLES:

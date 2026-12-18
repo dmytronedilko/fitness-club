@@ -1,0 +1,5 @@
+case,shown_before,command_took_s,presence_gone_after_s,limit_s
+"kill, lease 3 s",5,0.3,3.2,3
+"kill, lease 6 s",5,0.2,5.1,6
+"kill, lease 12 s",5,0.3,12.1,12
+"stop, lease 6 s",5,0.4,0.5,6

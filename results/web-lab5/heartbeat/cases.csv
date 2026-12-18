@@ -1,0 +1,4 @@
+case,open_at_end,seconds,heartbeats,close_code,gateway_freed_connection_after_s
+"heartbeat 15 s, idle through nginx",True,100.0,6,,
+"heartbeat 15 s, peer does not answer pings",,,,,25.3
+"no heartbeat, idle through nginx",False,60.0,0,1006,

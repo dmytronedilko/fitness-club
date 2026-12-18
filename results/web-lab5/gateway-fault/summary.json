@@ -1,0 +1,40 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:15:07+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.8,
+      2.7,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "notifications_per_user": 40,
+  "groups": [
+    {
+      "clients": "were on gateway-a (killed)",
+      "count": 10,
+      "applied_1_to_40_exactly_once": 10,
+      "longest_pause_s_max": 1.26,
+      "longest_pause_s_median": 1.26,
+      "clients_that_read_the_feed_for_a_gap": 0,
+      "repeats_dropped": 5,
+      "reconnects": 10
+    },
+    {
+      "clients": "were on gateway-b",
+      "count": 10,
+      "applied_1_to_40_exactly_once": 10,
+      "longest_pause_s_max": 0.62,
+      "longest_pause_s_median": 0.61,
+      "clients_that_read_the_feed_for_a_gap": 0,
+      "repeats_dropped": 0,
+      "reconnects": 0
+    },
+    {
+      "clients": "killed at t=4.2 s after the first frame"
+    }
+  ],
+  "passed": true
+}

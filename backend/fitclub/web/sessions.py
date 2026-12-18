@@ -51,6 +51,11 @@ def token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def reference(token: str) -> str:
+    """How the gateways name this session: the connections that carry it close when it ends (Web lab 5)."""
+    return "session:" + token_hash(token)
+
+
 async def create(conn: AsyncConnection, user_id: str) -> tuple[str, datetime]:
     """A new session of the user: (token for the cookie, when it ends)."""
     token = secrets.token_urlsafe(32)

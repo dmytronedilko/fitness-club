@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request, Response
 
-from ..platform import db
+from ..platform import db, outbox
 from ..platform.problems import Problem
 from . import identity, login_limit, schemas, sessions, tokens
 from .budget import BudgetRoute
@@ -20,6 +20,20 @@ async def _check_password(request: Request, body: schemas.Credentials) -> str:
     return user_id
 
 
+async def _end_session(conn, cookie: str) -> bool:
+    """Delete the session and tell the gateways, in one transaction, to close its connections (О5.1)."""
+    user = await sessions.user_of(conn, cookie)
+    if not await sessions.destroy(conn, cookie):
+        return False
+    if user is not None:
+        await _announce_end(conn, user["id"], sessions.reference(cookie))
+    return True
+
+
+async def _announce_end(conn, user_id: str, reference: str) -> None:
+    await outbox.add(conn, "session.ended", user_id, 1, {"user_id": user_id, "session_ref": reference})
+
+
 @router.post("/auth/login")
 async def login(request: Request, body: schemas.Credentials, response: Response) -> schemas.SessionInfo:
     user_id = await _check_password(request, body)
@@ -27,7 +41,7 @@ async def login(request: Request, body: schemas.Credentials, response: Response)
         async with conn.transaction():
             # a login always makes a new token; the one the browser came with stops working
             if old := request.cookies.get(sessions.COOKIE):
-                await sessions.destroy(conn, old)
+                await _end_session(conn, old)
             token, expires_at = await sessions.create(conn, user_id)
     sessions.set_cookie(response, token)
     response.headers["Cache-Control"] = "no-store"
@@ -49,11 +63,14 @@ async def logout(request: Request) -> Response:
             claims = tokens.read(bearer)
             if claims is None or await tokens.user_of(conn, claims) is None:
                 raise identity.unauthenticated()
-            await tokens.revoke(conn, claims)
+            async with conn.transaction():
+                await tokens.revoke(conn, claims)
+                await _announce_end(conn, claims.user_id, tokens.reference(claims))
             return Response(status_code=204)
         cookie = request.cookies.get(sessions.COOKIE)
-        if not cookie or not await sessions.destroy(conn, cookie):
-            raise identity.unauthenticated()
+        async with conn.transaction():
+            if not cookie or not await _end_session(conn, cookie):
+                raise identity.unauthenticated()
     response = Response(status_code=204)
     sessions.clear_cookie(response)
     return response

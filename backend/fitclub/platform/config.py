@@ -33,6 +33,15 @@ PUBLISH_BATCH = _int("PUBLISH_BATCH", 50)  # events the publisher takes in one t
 PUBLISH_POLL_S = _float("PUBLISH_POLL_S", 0.2)  # sleep of the publisher when the outbox is empty
 WORKER_ATTEMPTS = _int("WORKER_ATTEMPTS", 3)  # attempts of the worker for one event before quarantine (Д4.4)
 WORKER_PAUSE_S = _float("WORKER_PAUSE_S", 2.0)  # pause between the attempts
+# Live notifications (lab 5).
+WS_TICKET_TTL_S = _int("WS_TICKET_TTL_S", 30)  # a ticket for /v1/ws or /v1/sse lives this long and works once
+WS_BUFFER = _int("WS_BUFFER", 64)  # frames waiting for one slow connection; one more closes it with 1013 (Д5.6)
+WS_HEARTBEAT_S = _float("WS_HEARTBEAT_S", 15.0)  # a heartbeat frame to the client; 0 turns it off (Д5.5)
+WS_PING_TIMEOUT_S = _float("WS_PING_TIMEOUT_S", 10.0)  # no answer to a protocol ping this long: the peer is gone
+DELIVERY = os.environ.get("DELIVERY", "fanout")  # fanout: gateways read `notifications`; routed: via the router (Д5.1)
+ROUTE_LEASE_S = _float("ROUTE_LEASE_S", 6.0)  # a route "user - gateway" is valid this long after its last renewal
+ROUTE_REMOVAL = os.environ.get("ROUTE_REMOVAL", "lease")  # lease | immediate: when the router stops using a route
+NOTIFICATION_RETENTION_S = _int("NOTIFICATION_RETENTION_S", 7 * 86400)  # history kept for the feed (Д5.8)
 FLAGS_URL = os.environ.get("FLAGS_URL", "http://localhost:8099")
 OIDC_ISSUER = os.environ.get("OIDC_ISSUER", "http://localhost:8180/realms/project")
 OIDC_INTERNAL_URL = os.environ.get("OIDC_INTERNAL_URL", OIDC_ISSUER)

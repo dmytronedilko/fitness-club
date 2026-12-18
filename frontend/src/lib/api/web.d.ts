@@ -363,6 +363,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/ws-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Одноразовий квиток для `GET /v1/ws?ticket=` і `GET /v1/sse?ticket=`
+         * @description Квиток дійсний 30 с і спрацьовує один раз. Він запам'ятовує сесію (або JWT), що його попросила:
+         *     вихід із цієї сесії закриває з'єднання кодом 1008. Користувач береться із запиту, не з тіла.
+         */
+        post: operations["createWsTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Стрічка сповіщень користувача за курсором
+         * @description Без `after` — найновіша сторінка. З `after=N` — сповіщення з позицією більшою за N до `head`
+         *     включно, від найстарішого; `has_more` каже, що сторінку треба продовжити з її останньої позиції.
+         *     Позиції ростуть на 1 без прогалин. `after` меншого за те, що ще зберігається, — 410: клієнт
+         *     читає стан без `after` і далі отримує сповіщення каналом.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/notifications/head": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Остання позиція стрічки користувача
+         * @description Клієнт спершу підписується на канал, потім читає `head`, потім історію до нього, потім застосовує
+         *     накопичене в буфері без повторів.
+         */
+        get: operations["getNotificationHead"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Хто зараз підключений до шлюзу (лише персонал)
+         * @description Маршрут рахується, поки діє його оренда; після аварійної зупинки шлюзу присутність зникає не пізніше ніж за `ROUTE_LEASE_S`.
+         */
+        get: operations["getPresence"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/enrollments/{id}/accept": {
         parameters: {
             query?: never;
@@ -465,6 +550,36 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        WsTicket: {
+            ticket: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
+        Notification: {
+            pos: number;
+            /** @enum {string} */
+            kind: "enrollment.confirmed" | "seat.offered" | "class.cancelled" | "visit.charged" | "visit.failed";
+            payload: Record<string, never>;
+            /** Format: date-time */
+            created_at: string;
+        };
+        NotificationPage: {
+            items: components["schemas"]["Notification"][];
+            head: number;
+            has_more: boolean;
+        };
+        NotificationHead: {
+            head: number;
+        };
+        Presence: {
+            user_id: string;
+            name: string;
+            connections: number;
+            gateways: string[];
+        };
+        PresenceList: {
+            items: components["schemas"]["Presence"][];
         };
         Enrollment: {
             id: string;
@@ -1230,6 +1345,108 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    createWsTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Квиток */
+            201: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WsTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["CrossOrigin"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Остання позиція, яку клієнт застосував */
+                after?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Сторінка стрічки */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description Історія після цієї позиції вже не зберігається (`cursor-expired`) */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getNotificationHead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Межа стрічки */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationHead"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Підключені користувачі */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PresenceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     acceptOffer: {

@@ -1,0 +1,37 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:16:56+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.5,
+      2.6,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "proxy_read_timeout_s": 60,
+  "heartbeat_s": 15,
+  "ping_timeout_s": 10,
+  "cases": [
+    {
+      "case": "heartbeat 15 s, idle through nginx",
+      "open_at_end": true,
+      "seconds": 100.0,
+      "heartbeats": 6,
+      "close_code": null
+    },
+    {
+      "case": "heartbeat 15 s, peer does not answer pings",
+      "gateway_freed_connection_after_s": 25.3
+    },
+    {
+      "case": "no heartbeat, idle through nginx",
+      "open_at_end": false,
+      "seconds": 60.0,
+      "heartbeats": 0,
+      "close_code": 1006
+    }
+  ],
+  "passed": true
+}

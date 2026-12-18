@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
     "gen:api": "openapi-typescript ../contracts/web.openapi.yaml -o src/lib/api/web.d.ts && openapi-typescript ../contracts/dpc.openapi.yaml -o src/lib/api/dpc.d.ts",
-    "test": "node --test src/lib/client.test.ts src/lib/retry.test.ts src/lib/ops.test.ts src/lib/ops-guard.test.ts src/lib/operations.test.ts"
+    "test": "node --test src/lib/client.test.ts src/lib/retry.test.ts src/lib/ops.test.ts src/lib/ops-guard.test.ts src/lib/operations.test.ts src/lib/live.test.ts"
   },
   "packageManager": "pnpm@12.16.1",
   "dependencies": {

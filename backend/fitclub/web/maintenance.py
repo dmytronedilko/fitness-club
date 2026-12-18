@@ -7,6 +7,7 @@ import asyncio
 
 from ..platform import config, db, idempotency
 from ..platform.jsonlog import log
+from ..realtime import feed
 from . import seats
 
 
@@ -16,8 +17,10 @@ async def run_once() -> None:
         try:
             keys = await idempotency.purge(conn)
             offers = await seats.expire_offers(conn)
-            for table in ("session", "revoked_token", "oidc_login"):
+            for table in ("session", "revoked_token", "oidc_login", "ws_ticket"):
                 await conn.execute(f"DELETE FROM {table} WHERE expires_at <= now()")  # noqa: S608 - fixed names
+            await conn.execute("DELETE FROM gateway_route WHERE lease_until < now() - interval '1 minute'")
+            await feed.purge(conn)
         finally:
             await conn.set_autocommit(False)
     if keys or offers:

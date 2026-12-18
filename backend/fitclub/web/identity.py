@@ -7,6 +7,7 @@ back to the cookie.
 """
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import Depends, Request
@@ -55,6 +56,24 @@ async def current_user(request: Request) -> User:
     if row is None:
         raise unauthenticated()
     return User(**row)
+
+
+async def session_of(request: Request) -> tuple[str, datetime]:
+    """(reference, end) of the session or JWT that authenticated this request, which is already authenticated."""
+    token = bearer_token(request)
+    if token is not None:
+        claims = tokens.read(token)
+        if claims is None:
+            raise unauthenticated()
+        return tokens.reference(claims), claims.expires_at
+    cookie = request.cookies.get(sessions.COOKIE) or ""
+    async with db.connection() as conn:
+        row = await (
+            await conn.execute("SELECT expires_at FROM session WHERE token_hash = %s", (sessions.token_hash(cookie),))
+        ).fetchone()
+    if row is None:
+        raise unauthenticated()
+    return sessions.reference(cookie), row["expires_at"]
 
 
 CurrentUser = Annotated[User, Depends(current_user)]

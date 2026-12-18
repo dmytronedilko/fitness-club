@@ -1,0 +1,4 @@
+case,connections,closed_with_1008,min_s,median_s,p95_s,max_s
+cookie,20,20,0.02,0.103,0.193,0.205
+jwt,20,20,0.058,0.124,0.191,0.196
+"cookie, publisher stopped",10,10,10.21,11.208,13.831,14.81

@@ -1,0 +1,6 @@
+connections,on_gateway_a,on_gateway_b,memory_a_mib,memory_b_mib,mib_per_connection
+0,0,0,55.6,55.1,
+100,50,50,58.9,59.1,0.073
+200,100,100,63.5,63.1,0.079
+300,150,150,67.4,66.8,0.078
+400,200,200,71.8,71.3,0.081

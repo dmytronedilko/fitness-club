@@ -49,6 +49,10 @@ def read(token: str) -> Claims | None:
     return Claims(payload["sub"], payload["jti"], datetime.fromtimestamp(payload["exp"], UTC))
 
 
+def reference(claims: Claims) -> str:
+    return "jwt:" + claims.jti
+
+
 async def user_of(conn: AsyncConnection, claims: Claims) -> dict | None:
     # the role is read from the database, not from the token: a demoted user loses access at once
     return await (

@@ -124,6 +124,14 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
       const { body, headers } = await requestWithHeaders<Operation>(`/v1/operations/${encodeURIComponent(id)}`);
       return { operation: body, retryAfter: retryAfterOf(headers) };
     },
+    /** A one-time ticket for the WebSocket: the connection cannot send a cookie of another origin, the URL carries this. */
+    wsTicket: async () => (await request<Schemas["WsTicket"]>("/v1/ws-tickets", { method: "POST" })).ticket,
+    notificationHead: async () => (await request<Schemas["NotificationHead"]>("/v1/me/notifications/head")).head,
+    /** The feed: without `after` the newest page, with it what came after that position; a stale one is a 410. */
+    notifications: (after: number | null, limit = 50) =>
+      request<Schemas["NotificationPage"]>(
+        `/v1/me/notifications?${new URLSearchParams({ limit: String(limit), ...(after === null ? {} : { after: String(after) }) })}`,
+      ),
     /** Every page of the list, following next_cursor until it is null. */
     allEnrollments: async (limit = 10) => {
       const items: Enrollment[] = [];
@@ -140,3 +148,14 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = (...args) 
 }
 
 export const api = createClient(API_URL);
+
+/** How the live channel reaches the page: tickets and the feed through the same client, the socket through nginx. */
+export function liveApi(c: ReturnType<typeof createClient> = api) {
+  return {
+    ticket: c.wsTicket,
+    head: c.notificationHead,
+    page: c.notifications,
+  };
+}
+
+export const liveUrl = (ticket: string) => `${API_URL.replace(/^http/, "ws")}/v1/ws?ticket=${encodeURIComponent(ticket)}`;

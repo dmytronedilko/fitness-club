@@ -21,6 +21,7 @@ from . import config
 SOURCE = "/fitclub/web"
 DOMAIN_EVENTS = "domain-events"
 SEAT_EVENTS = "seat-events"
+NOTIFICATIONS = "notifications"
 DLQ = "domain-events.dlq"
 
 # which topic carries which type
@@ -31,6 +32,8 @@ TOPICS = {
     "visit.charged": DOMAIN_EVENTS,
     "class.cancelled": DOMAIN_EVENTS,
     "seat.released": SEAT_EVENTS,
+    "notification.created": NOTIFICATIONS,
+    "session.ended": NOTIFICATIONS,
 }
 
 

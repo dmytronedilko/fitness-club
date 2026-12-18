@@ -339,7 +339,7 @@ docker compose --profile core --profile extras up -d keycloak
 
 Події, що пише Web-частина: `enrollment.created`, `seat.offered`, `visit.requested`, `visit.charged`, `class.cancelled`
 (тема `domain-events`) і `seat.released` (тема `seat-events`). Сповіщення в таблицю `notifications` кладе `worker`;
-доставляти їх у браузер почне `router` на етапі 8.
+у браузер їх доставляють шлюзи Web ЛР5.
 
 **Показати довгу операцію з командного рядка** (демо-користувач `visitor1`, пароль із коментаря в `migrations/003_seed_demo.sql`):
 
@@ -374,6 +374,74 @@ docker compose --profile core exec worker python -m fitclub.jobs.replay <id по
 ```bash
 OTEL_ENABLED=on docker compose --profile core --profile obs up -d --build
 ```
+
+### Web ЛР5. Сповіщення через WebSocket
+
+| Пункт | Де реалізовано | Як перевірити |
+|---|---|---|
+| О5.1 квиток, `Origin`, вихід | `backend/fitclub/web/notifications.py` (`POST /v1/ws-tickets`), `realtime/gateway.py`, `web/auth.py` (`session.ended`), `migrations/010_web_realtime.sql` | `make verify-stack` (`test_stack_live.py`); досліди `web-lab5/logout` |
+| О5.2 два шлюзи, кожен у своїй групі | `realtime/gateway.py`, `realtime/hub.py`, `compose.yaml` (`gateway-a`, `gateway-b`) | `make verify-stack`; досліди `web-lab5/delivery`, `web-lab5/gateway-fault` |
+| О5.3 стрічка з позиціями, підписка → буфер → історія | `realtime/feed.py`, `web/notifications.py` (`head`, історія), `realtime/reference_client.py`, `frontend/src/lib/live.ts` | `make verify-stack`; `make frontend` (11 тестів `live.test.ts`); досліди `web-lab5/positions`, `web-lab5/gateway-fault` |
+| О5.4 таймер пропозиції, «тренування скасовано», «запис підтверджено» | `frontend/src/components/notifications.tsx`, `frontend/src/lib/messages.ts` | `make frontend`; вручну на :8081, сторінка «Мої записи» |
+| Д5.1 реєстр «користувач — шлюз» із lease | `realtime/routes.py`, `realtime/router.py`, таблиця `gateway_route` | `make verify-stack`; дослід `web-lab5/routing` |
+| Д5.2 присутність | `GET /v1/presence` (`web/notifications.py`) | `make verify-stack`; дослід `web-lab5/routing` |
+| Д5.3 SSE | `realtime/gateway.py` (`/v1/sse`, `Last-Event-ID`) | `make verify-stack`; дослід `web-lab5/delivery` |
+| Д5.4 100 і більше з'єднань, пам'ять | метрики шлюзу `gateway_connections` | дослід `web-lab5/connections` |
+| Д5.5 heartbeat і `proxy_read_timeout` | `realtime/gateway.py` (`_pump`), `main.py`, `deploy/nginx/` | дослід `web-lab5/heartbeat` |
+| Д5.6 повільний клієнт | `realtime/hub.py` (`Connection.push`, код 1013) | `make verify-stack`; дослід `web-lab5/slow-client` |
+| Д5.7 `least_conn` і перезапуск шлюзу | `deploy/nginx/` (upstream `gateways`) | дослід `web-lab5/connections` |
+| Д5.8 застарілий курсор → 410 | `realtime/feed.py` (`purge`), `web/maintenance.py` | `make verify-stack`; дослід `web-lab5/retention` |
+
+![Ланцюг сповіщення: транзакція, outbox, Kafka, шлюзи, клієнт](docs/diagrams/live-chain.svg)
+
+**Як влаштовано.** `worker` пише сповіщення через `feed.append`: рядок у `notifications` з позицією `pos` (лічильник користувача в
+`notification_feed`, рядок заблоковано до коміту, тому дірок і перестановок немає) і подію `notification.created` в `outbox` — однією
+транзакцією. `publisher` публікує її в тему `notifications` (ключ — id користувача), кожен шлюз читає тему у власній групі споживачів
+(`GROUP_ID` = ім'я екземпляра) і кладе кадр у обмежену чергу з'єднань цього користувача. Клієнт: квиток (`POST /v1/ws-tickets`, одноразовий,
+30 с, прив'язаний до сесії) → підключення з `Origin` клієнта → підписка й буфер → `GET /v1/me/notifications/head` → історія до `head` →
+буфер без повторів → живі кадри лише з `pos` = застосований + 1 (більше — прогалина, її читають з історії). Вихід з системи пише `session.ended`
+в `outbox` тією ж транзакцією, шлюзи закривають з'єднання цієї сесії кодом 1008 (і лише його); раз на `WS_HEARTBEAT_S` шлюз ще й сам
+перевіряє сесію. Повна черга з'єднання — код 1013. Курсор, старший за те, що зберігає сервер (`NOTIFICATION_RETENTION_S`, 7 діб) — 410
+`cursor-expired`; клієнт завантажує актуальний стан і продовжує з `head`.
+
+Налаштування, що стосуються WebSocket (змінні — у `.env.example`): `WS_TICKET_TTL_S` 30, `WS_BUFFER` 64, `WS_HEARTBEAT_S` 15 (0 — вимкнено),
+`WS_PING_TIMEOUT_S` 10, `DELIVERY` `fanout|routed`, `ROUTE_LEASE_S` 6, `ROUTE_REMOVAL` `lease|immediate`, `NOTIFICATION_RETENTION_S`.
+
+**Параметри nginx для WebSocket і SSE (Д5.5)**, `deploy/nginx/`:
+
+- `location = /v1/ws`: `proxy_http_version 1.1`, `proxy_set_header Upgrade $http_upgrade`, `proxy_set_header Connection $connection_upgrade`
+  (`map $http_upgrade $connection_upgrade { default upgrade; '' close; }`), `proxy_read_timeout 60s`, `proxy_send_timeout 60s`,
+  `proxy_connect_timeout 1s`; знак `=`, щоб префікс не перехоплював `POST /v1/ws-tickets` — це маршрут `app-a`/`app-b`;
+- `location = /v1/sse`: `proxy_buffering off`, `proxy_read_timeout 1h`, `Connection ''`;
+- upstream `gateways` — `least_conn`; інтервал heartbeat (15 с) менший за `proxy_read_timeout` (60 с) учетверо, тому з'єднання без
+  сповіщень живе скільки завгодно; без heartbeat nginx закриває його рівно на 60-й секунді (дослід `web-lab5/heartbeat`).
+
+**Показати з командного рядка.** Квиток і SSE (потік читається `curl -N`; WebSocket — у клієнті на :8081 і в еталонному клієнті
+`backend/fitclub/realtime/reference_client.py`). Спочатку вхід, як у Web ЛР4:
+
+```bash
+curl -s -c /tmp/fitclub.cookies http://localhost:8080/v1/auth/login -H 'Content-Type: application/json' -d '{"login": "visitor1", "password": "visitor-pass"}'
+```
+
+```bash
+TICKET=$(curl -s -b /tmp/fitclub.cookies -X POST http://localhost:8080/v1/ws-tickets -H 'Origin: http://localhost:8081' | python3 -c 'import sys, json; print(json.load(sys.stdin)["ticket"])'); curl -sN -H 'Origin: http://localhost:8081' "http://localhost:8080/v1/sse?ticket=$TICKET"
+```
+
+У другому вікні — подія, що породжує сповіщення, наприклад запис на тренування й закриття тренування персоналом (`POST /v1/classes/{id}/close`); у потоці з'явиться `event: notification` з `id: <pos>`. Те саме в браузері: сторінка «Мої записи» показує стрічку
+(«Канал: наживо»), таймер пропозиції місця й повідомлення «Тренування скасовано», «Запис підтверджено».
+
+**Присутність** (лише персонал): `GET /v1/presence` — користувачі, які зараз мають з'єднання; маршрут зникає не пізніше, ніж за `ROUTE_LEASE_S`
+після загибелі шлюзу.
+
+**Режим `routed` (Д5.1).** За замовчуванням `DELIVERY=fanout`: кожен шлюз читає всю тему. З `DELIVERY=routed` `router` читає тему `notifications`
+й копіює подію лише в `notifications.<шлюз>` тих шлюзів, де в користувача є дійсний маршрут (таблиця `gateway_route`, lease поновлюється раз на
+`ROUTE_LEASE_S / 3`):
+
+```bash
+DELIVERY=routed docker compose --profile core --profile rt up -d --force-recreate gateway-a gateway-b router
+```
+
+Не забудьте повернути типовий режим: `docker compose --profile core --profile rt up -d --force-recreate gateway-a gateway-b router`.
 
 ### DPC ЛР1. Сервіс із чергою та модель виконання
 
@@ -552,6 +620,24 @@ Ray-вузли ділять 10 CPU віртуальної машини з реш
 
 Графіки Web ЛР4: `uv run --no-project --python 3.14 --with matplotlib python experiments/web_lab4/plots.py`.
 
+Досліди Web ЛР5 запускаються на піднятих `core` і `rt` (`uv run --project backend python experiments/run_all.py web-lab5/<назва>`): вони
+перезапускають `gateway-a`, `gateway-b`, `router`, а `retention` — ще й `app-a`, `app-b`; після кожного повертають типові налаштування.
+Користувачі й дані — тимчасові (префікс `x-`). Результати й умови запуску — `results/web-lab5/<назва>/`. Вся серія — близько 12 хвилин.
+
+| Дослід | Дані | Очікування | Результат |
+|---|---|---|---|
+| `delivery`, О5.2, Д5.3 | 30 користувачів: 10 на кожен шлюз і 10 з двома з'єднаннями; ще 5 SSE; по 10 сповіщень, 5/с | кожен клієнт має позиції 1…10 по разу | 35 із 35 клієнтів; p50 129–136 мс, p95 194–201 мс, максимум 217 мс; шлюзи прочитали по 300 подій |
+| `logout`, О5.1 | 20 з'єднань за cookie й 20 за JWT; вихід у різні моменти; ще 10 з зупиненим `publisher` | усі закриті кодом 1008 | 40 із 40; медіана 0,10 і 0,12 с, максимум 0,21 с; без `publisher` — 10,2…14,8 с (перевірка сесії шлюзом); 20 із 20 квитків після виходу відхилено |
+| `positions`, О5.3 | 16 записувачів × 50 рядків одного користувача; читач із курсором | жодного пропущеного рядка | з `bigserial` читач не побачив 496 із 800; з лічильником — 0, але 82 запису/с проти 1 275 |
+| `gateway-fault`, О5.3 | `docker kill gateway-a` на 4-й секунді; 20 користувачів × 40 сповіщень | позиції 1…40 по разу, клієнти повертаються | 20 із 20; найдовша пауза 1,26 с (на живому шлюзі 0,62 с), 10 перепідключень, 5 повторів відкинуто |
+| `routing`, Д5.1, Д5.2 | `fanout` і `routed`; маршрут `lease` і `immediate`; присутність після `kill` з lease 3/6/12 с і після `stop` | `routed` вдвічі менше прочитаних подій; присутність гасне ≤ lease | 400 → 200 подій; дарма надіслано 100 → 0; присутність 3,2 / 5,1 / 12,1 с і 0,5 с після `stop` |
+| `heartbeat`, Д5.5 | 100 с простою через nginx з heartbeat і 90 с без нього; клієнт, що не відповідає на ping | 60 с без heartbeat; ≈ 25 с до виявлення | відкрито 100 с (6 heartbeat); без — закрито на 60,0 с (1006); шлюз звільнив з'єднання через 25,3 с |
+| `slow-client`, Д5.6 | `WS_BUFFER` 16, 64, 256; клієнт, що не читає; сповіщення по 60 000 байт | черга ≤ межі, код 1013, клієнт доганяє | закрито після 82 / 138 / 321 сповіщень; черга 16 / 64 / 256; після повернення 83 / 139 / 322 позицій без дірок |
+| `connections`, Д5.4, Д5.7 | 100…400 з'єднань; 20 з'єднань до й після перезапуску `gateway-b`, ще 10 нових | рівномірно; існуючі не переносяться | 50/50 … 200/200; 0,073…0,081 МіБ на з'єднання; 10 з'єднань `gateway-a` лишилися, 10 з `gateway-b` закрито кодом 1012 і повернулися; нові 5/5 |
+| `retention`, Д5.8 | `NOTIFICATION_RETENTION_S` 10, 20, 40; курсор 5 | 200 до очищення, потім 410 | 410 через 15,2 / 30,4 / 45,5 с; курсор з майбутнього — 400; клієнт 1 скидання, позиції 11…13 |
+
+Графіки Web ЛР5: `uv run --no-project --python 3.14 --with matplotlib python experiments/web_lab5/plots.py`.
+
 Усі досліди готових робіт поспіль (близько 40 хвилин): `make experiments`. Графіки DPC ЛР1:
 
 ```bash
@@ -723,8 +809,39 @@ docker compose --profile core exec app-a rm -f /faults/after_external_before_com
   (розбіжність, яку лишає межа між двома системами; вирівнювання не реалізовано).
 - `worker` один: кілька обробників однієї групи й паралельна обробка однієї події не перевірялися. Після смерті `worker` кінцевий стан настає
   приблизно через 10 с (дослід `worker-fault`).
-- `notifications` лише накопичуються; доставка в браузер, стрічка з позиціями та таймер пропозиції — етап 8.
+- `notifications` у Web ЛР4 лише накопичувалися; з Web ЛР5 їх доставляють шлюзи, межі — нижче.
 - Якщо Kafka недоступна, `api` усе одно приймає запити (події чекають в `outbox`), але операції лишаються `pending`.
+
+**Зупинка шлюзу** (О5.3, Д5.7). Клієнти на ньому втрачають з'єднання, нові запити nginx спрямовує на живий шлюз; повернувшись, клієнт
+дочитує пропущене з історії. Плавна зупинка закриває з'єднання кодом 1012 і знімає маршрути, `kill` — ні (маршрут гасне за `ROUTE_LEASE_S`):
+
+```bash
+docker compose --profile core --profile rt stop gateway-b
+```
+
+```bash
+docker compose --profile core --profile rt up -d gateway-b
+```
+
+Після запуску nginx дізнається адресу шлюзу протягом кількох секунд; перші підключення в цей час можуть повернути 502, клієнт повторює їх із паузою.
+
+Межі гарантій після Web ЛР5:
+
+- Живий кадр — лише підказка: гарантію дає історія. Доставка шлюзу «щонайменше раз», повтор клієнт відкидає за `pos`, прогалину — дочитує; запис у сокет не доводить,
+  що клієнт отримав кадр.
+- Затримка від коміту до клієнта — одиниці–сотні мілісекунд, у цьому стенді p50 ≈ 130 мс (вона складається з опитування `outbox` кожні 0,2 с і Kafka); меж
+  у секундах ніхто не обіцяє.
+- Вихід з системи закриває з'єднання за соті частки секунди, якщо `publisher` і Kafka працюють; якщо ні — не пізніше ніж через `WS_HEARTBEAT_S` (15 с)
+  (дослід `logout`). Перевірка сесії робиться на кожному heartbeat, не на кожному кадрі.
+- Лічильник позицій серіалізує записи одного користувача (82 запису/с на користувача в досліді з 0–20 мс «іншої роботи» в транзакції); записи різних
+  користувачів не заважають одне одному.
+- Реєстр маршрутів: після загибелі шлюзу користувач вважається присутнім до `ROUTE_LEASE_S`, а в режимі `lease` події ще стільки ж надсилаються
+  шлюзу, який їх не доставить (клієнт дочитає з історії). `ROUTE_REMOVAL=immediate` прибирає зайву доставку, але залежить від того, що шлюз
+  встиг записати «0 з'єднань».
+- З'єднання не переносяться між шлюзами: після перезапуску шлюзу навантаження вирівнюється лише новими підключеннями (`least_conn`).
+- Історія зберігається `NOTIFICATION_RETENTION_S`; очищення йде з кроком 15 с, тому 410 з'являється через 10–16 с після того, як рядок застарів.
+- `routed` не перевірявся під кількома екземплярами `router`; один `router` — єдина точка відмови цього режиму (за замовчуванням режим вимкнено).
+- Тривалі розриви Kafka: `outbox` накопичує події, клієнти без живих кадрів доганяють історію за запитом; вона не залежить від Kafka.
 
 ## 9. Внесок учасників
 

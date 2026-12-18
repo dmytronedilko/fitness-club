@@ -1,0 +1,48 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:14:55+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.1,
+      2.7,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "writers": 16,
+  "rows_each": 50,
+  "rows": [
+    {
+      "case": "one user, serial id",
+      "key": "serial",
+      "users": 1,
+      "rows_committed_for_the_read_user": 800,
+      "rows_the_reader_never_showed": 496,
+      "all_rows_inserted": 800,
+      "seconds_for_all_inserts": 0.63,
+      "inserts_per_second": 1275
+    },
+    {
+      "case": "one user, counter under lock",
+      "key": "counter",
+      "users": 1,
+      "rows_committed_for_the_read_user": 800,
+      "rows_the_reader_never_showed": 0,
+      "all_rows_inserted": 800,
+      "seconds_for_all_inserts": 9.7,
+      "inserts_per_second": 82
+    },
+    {
+      "case": "16 users, counter under lock",
+      "key": "counter",
+      "users": 16,
+      "rows_committed_for_the_read_user": 50,
+      "rows_the_reader_never_showed": 0,
+      "all_rows_inserted": 800,
+      "seconds_for_all_inserts": 0.7,
+      "inserts_per_second": 1146
+    }
+  ],
+  "passed": true
+}

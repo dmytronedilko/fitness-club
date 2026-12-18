@@ -23,6 +23,7 @@ const MESSAGES: Record<string, string> = {
   "visit-already-charged": "Для цього запису списання вже виконується або виконане.",
   "not-a-membership-enrollment": "Цей запис оплачено як разове заняття, списувати з абонемента не потрібно.",
   "operation-not-found": "Такої операції немає.",
+  "cursor-expired": "Історія сповіщень до цього місця вже не зберігається. Показано актуальний стан.",
   "queue-full": "Біля турнікета черга. Спробуйте трохи пізніше.",
   "shutting-down": "Турнікет перезапускається. Спробуйте за кілька секунд.",
   "duplicate-entry": "Цей прохід уже прийнято.",
@@ -52,4 +53,29 @@ export function reasonFor(reason: string | null): string {
 
 export function messageFor(slug: string): string {
   return MESSAGES[slug] ?? "Не вдалося виконати запит.";
+}
+
+/** The sentence of a notification. `offer` is how long the offered seat is held, already formatted. */
+export function notificationText(kind: string, offer?: string): string {
+  switch (kind) {
+    case "enrollment.confirmed":
+      return "Запис підтверджено.";
+    case "seat.offered":
+      return offer ? `Вам запропоновано місце. Прийняти можна ще ${offer}.` : "Вам запропоновано місце. Час на відповідь минув.";
+    case "class.cancelled":
+      return "Тренування скасовано.";
+    case "visit.charged":
+      return "Заняття списано з абонемента.";
+    case "visit.failed":
+      return "Заняття не списано.";
+    default:
+      return "Нове сповіщення."; // a kind added by a newer server
+  }
+}
+
+/** Minutes and seconds left until a moment, or null when it has passed. */
+export function timeLeft(untilIso: string, now: number): string | null {
+  const seconds = Math.ceil((new Date(untilIso).getTime() - now) / 1000);
+  if (!Number.isFinite(seconds) || seconds <= 0) return null;
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }

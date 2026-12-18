@@ -1,5 +1,6 @@
 """Д4.1, Д4.2: contracts/asyncapi.yaml describes every topic, and the events the code makes fit it."""
 
+import json
 import re
 import uuid
 
@@ -26,6 +27,11 @@ SAMPLES = {
     "class.cancelled": {"class_id": "c", "trainer_id": "t", "affected": [{"id": "e", "user_id": "u"}]},
     "seat.released": {"enrollment_id": "e", "class_id": "c", "user_id": "u", "reason": "expired"},
     "event.quarantined": {"event": {"id": "x"}, "reason": "why", "attempts": 3},
+    "notification.created": {
+        "user_id": "u", "pos": 3, "kind": "seat.offered", "payload": {"class_id": "c"},
+        "created_at": "2026-01-01T10:00:00+00:00",
+    },
+    "session.ended": {"user_id": "u", "session_ref": "session:abc"},
 }  # fmt: skip
 
 
@@ -50,7 +56,9 @@ def validate(instance, node) -> None:
 
 def test_every_topic_of_the_stand_is_a_channel():
     topics = set(re.search(r'TOPICS: "([^"]+)"', COMPOSE).group(1).split())
-    assert {name.split(":")[0] for name in topics} == {channel["address"] for channel in SPEC["channels"].values()}
+    kafka = {channel["address"] for channel in SPEC["channels"].values() if "ws" not in channel.get("bindings", {})
+             and not channel["address"].startswith("/")}  # fmt: skip
+    assert {name.split(":")[0] for name in topics} == kafka
 
 
 def test_every_reference_leads_somewhere():
@@ -63,12 +71,26 @@ def test_every_reference_leads_somewhere():
 
 
 def test_every_event_type_the_code_publishes_is_a_message_of_its_topic():
-    by_topic = {channel["address"]: channel for channel in SPEC["channels"].values()}
-    names = {MESSAGES[key["$ref"].rsplit("/", 1)[-1]]["name"]: topic
-             for topic, channel in by_topic.items() for key in channel.get("messages", {}).values()}  # fmt: skip
+    pairs = {
+        (MESSAGES[key["$ref"].rsplit("/", 1)[-1]]["name"], channel["address"])
+        for channel in SPEC["channels"].values()
+        for key in channel.get("messages", {}).values()
+    }
     for event_type, topic in outbox.TOPICS.items():
-        assert names.get(event_type) == topic, event_type
-    assert names["event.quarantined"] == outbox.DLQ
+        assert (event_type, topic) in pairs, event_type
+    assert ("event.quarantined", outbox.DLQ) in pairs
+
+
+def test_the_websocket_channels_describe_the_frames_the_gateway_sends():
+    from fitclub.realtime.hub import notification_frame
+
+    frame = json.loads(notification_frame(SAMPLES["notification.created"]))
+    validate(frame, MESSAGES["SocketNotification"]["payload"])
+    assert {m["$ref"].rsplit("/", 1)[-1] for m in SPEC["channels"]["liveSocket"]["messages"].values()} == {
+        "SocketHello",
+        "SocketHeartbeat",
+        "SocketNotification",
+    }
 
 
 def test_events_made_by_the_code_are_valid_cloudevents_of_the_described_shape():

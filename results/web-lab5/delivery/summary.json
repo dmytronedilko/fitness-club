@@ -1,0 +1,79 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:14:16+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.7,
+      2.6,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "users": 30,
+  "notifications_per_user": 10,
+  "rate_per_user_per_second": 5,
+  "groups": [
+    {
+      "group": "ws, gateway-a",
+      "clients": 10,
+      "complete_exactly_once": 10,
+      "repeats_dropped": 0,
+      "latency_p50_ms": 134,
+      "latency_p95_ms": 197,
+      "latency_max_ms": 216,
+      "note": ""
+    },
+    {
+      "group": "ws, gateway-b",
+      "clients": 10,
+      "complete_exactly_once": 10,
+      "repeats_dropped": 0,
+      "latency_p50_ms": 129,
+      "latency_p95_ms": 198,
+      "latency_max_ms": 217,
+      "note": ""
+    },
+    {
+      "group": "ws, two gateways: a",
+      "clients": 10,
+      "complete_exactly_once": 10,
+      "repeats_dropped": 0,
+      "latency_p50_ms": 129,
+      "latency_p95_ms": 201,
+      "latency_max_ms": 217,
+      "note": ""
+    },
+    {
+      "group": "ws, two gateways: b",
+      "clients": 10,
+      "complete_exactly_once": 10,
+      "repeats_dropped": 0,
+      "latency_p50_ms": 129,
+      "latency_p95_ms": 196,
+      "latency_max_ms": 217,
+      "note": ""
+    },
+    {
+      "group": "sse, through nginx",
+      "clients": 5,
+      "complete_exactly_once": 5,
+      "repeats_dropped": 0,
+      "latency_p50_ms": 136,
+      "latency_p95_ms": 194,
+      "latency_max_ms": 215,
+      "note": ""
+    },
+    {
+      "group": "gateways (events read / frames queued)",
+      "clients": 2,
+      "complete_exactly_once": "",
+      "repeats_dropped": "",
+      "latency_p50_ms": "",
+      "latency_p95_ms": "",
+      "latency_max_ms": "",
+      "note": "gateway-a: read 300, queued 220; gateway-b: read 300, queued 230"
+    }
+  ],
+  "passed": true
+}

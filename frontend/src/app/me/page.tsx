@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Notifications } from "@/components/notifications";
 import { ProblemView } from "@/components/problem";
 import { LoginRequired, useSession } from "@/components/user";
 import { api, ApiError, type Enrollment, type Operation } from "@/lib/client";
@@ -101,6 +102,7 @@ export default function MyEnrollmentsPage() {
   return (
     <>
       <h1>Мої записи</h1>
+      {userId && <Notifications userId={userId} onNew={() => setRevision((n) => n + 1)} />}
       {!result && <p className="muted">Завантаження…</p>}
       {result instanceof ApiError && <ProblemView error={result} />}
       {actionError && <ProblemView error={actionError} />}

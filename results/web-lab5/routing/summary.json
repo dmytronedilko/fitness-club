@@ -1,0 +1,82 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:15:29+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      2.7,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "delivery_modes": [
+    {
+      "mode": "fanout",
+      "events_read_by_gateway_a": 200,
+      "events_read_by_gateway_b": 200,
+      "frames_queued_a": 100,
+      "frames_queued_b": 100,
+      "clients_complete": 20,
+      "clients": 20,
+      "latency_p50_ms": 103,
+      "latency_p95_ms": 188
+    },
+    {
+      "mode": "routed",
+      "events_read_by_gateway_a": 100,
+      "events_read_by_gateway_b": 100,
+      "frames_queued_a": 100,
+      "frames_queued_b": 100,
+      "clients_complete": 20,
+      "clients": 20,
+      "latency_p50_ms": 119,
+      "latency_p95_ms": 224
+    }
+  ],
+  "route_removal": [
+    {
+      "route_removal": "lease",
+      "notifications_while_away": 100,
+      "events_sent_to_gateway_a": 100,
+      "clients_back_with_all_positions": "10 of 10"
+    },
+    {
+      "route_removal": "immediate",
+      "notifications_while_away": 100,
+      "events_sent_to_gateway_a": 0,
+      "clients_back_with_all_positions": "10 of 10"
+    }
+  ],
+  "presence": [
+    {
+      "case": "kill, lease 3 s",
+      "shown_before": 5,
+      "command_took_s": 0.3,
+      "presence_gone_after_s": 3.2,
+      "limit_s": 3
+    },
+    {
+      "case": "kill, lease 6 s",
+      "shown_before": 5,
+      "command_took_s": 0.2,
+      "presence_gone_after_s": 5.1,
+      "limit_s": 6
+    },
+    {
+      "case": "kill, lease 12 s",
+      "shown_before": 5,
+      "command_took_s": 0.3,
+      "presence_gone_after_s": 12.1,
+      "limit_s": 12
+    },
+    {
+      "case": "stop, lease 6 s",
+      "shown_before": 5,
+      "command_took_s": 0.4,
+      "presence_gone_after_s": 0.5,
+      "limit_s": 6
+    }
+  ],
+  "passed": true
+}

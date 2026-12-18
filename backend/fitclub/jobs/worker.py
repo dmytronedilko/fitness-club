@@ -26,6 +26,7 @@ from psycopg.types.json import Jsonb
 from ..platform import config, db, kafka, outbox, telemetry
 from ..platform.faults import fault
 from ..platform.jsonlog import log
+from ..realtime import feed
 
 HANDLER = "worker"
 RETRYABLE_REASON = "external-unavailable"
@@ -71,12 +72,8 @@ async def processed(conn: AsyncConnection, event_id: str) -> bool:
 
 
 async def notify(conn: AsyncConnection, user_id: str, kind: str, payload: dict[str, Any], event_id: str) -> None:
-    await conn.execute(
-        """INSERT INTO notifications (user_id, kind, payload, source_event_id)
-           SELECT id, %s, %s, %s FROM app_user WHERE id = %s  -- a user deleted since the event gets nothing
-           ON CONFLICT (source_event_id, kind, user_id) DO NOTHING""",
-        (kind, Jsonb(payload), event_id, user_id),
-    )
+    """A notification for the user: the row of the feed and the outbox event for the gateways, one transaction."""
+    await feed.append(conn, user_id, kind, payload, event_id)
 
 
 # --- the external system

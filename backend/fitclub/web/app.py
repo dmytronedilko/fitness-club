@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from ..platform import cache, config, db, middleware, problems, service, telemetry
 from ..platform.jsonlog import log
-from . import auth, budget, classes, csrf, enrollments, maintenance, oidc, operations
+from . import auth, budget, classes, csrf, enrollments, maintenance, notifications, oidc, operations
 
 
 @asynccontextmanager
@@ -48,5 +48,6 @@ def create_app() -> FastAPI:
     app.include_router(classes.router)
     app.include_router(enrollments.router)
     app.include_router(operations.router)
+    app.include_router(notifications.router)
     telemetry.install(app)
     return app

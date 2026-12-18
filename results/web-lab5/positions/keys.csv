@@ -1,0 +1,4 @@
+case,key,users,rows_committed_for_the_read_user,rows_the_reader_never_showed,all_rows_inserted,seconds_for_all_inserts,inserts_per_second
+"one user, serial id",serial,1,800,496,800,0.63,1275
+"one user, counter under lock",counter,1,800,0,800,9.7,82
+"16 users, counter under lock",counter,16,50,0,800,0.7,1146

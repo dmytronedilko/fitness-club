@@ -17,6 +17,7 @@ docker compose --profile core run --rm migrate sh /migrate/migrate.sh --list
 | 005 | `club_load`, `entry_request`, `visit_ledger` | DPC |
 | 008 | `entry_effect` (таблиця ефектів), `entry_idempotency` | DPC |
 | 009 | `operations`, `outbox`, `processed_messages`, `notifications`, `quarantine` | Web |
+| 010 | `notification_feed` (позиції стрічки), `ws_ticket`, `gateway_route`; `notifications.pos` | Web |
 
 Демологіни: `visitor1` / `visitor-pass`, `visitor2` / `visitor-pass`, `trainer1` / `trainer-pass`.
 Початок тренувань у сиді рахується від моменту створення бази (через 30–32 дні).

@@ -1,0 +1,53 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:20:16+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.7,
+      2.5,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "pad_bytes": 60000,
+  "rows": [
+    {
+      "ws_buffer": 16,
+      "notifications_written_until_closed": 82,
+      "closed_as_too_slow": 1,
+      "queue_depth_max_seen": 16,
+      "queue_within_limit": true,
+      "observer_applied_all_once": true,
+      "observer_p95_ms": 193,
+      "slow_client_head": 83,
+      "slow_client_applied_after_reconnect": 83,
+      "slow_client_positions_contiguous": true
+    },
+    {
+      "ws_buffer": 64,
+      "notifications_written_until_closed": 138,
+      "closed_as_too_slow": 1,
+      "queue_depth_max_seen": 64,
+      "queue_within_limit": true,
+      "observer_applied_all_once": true,
+      "observer_p95_ms": 197,
+      "slow_client_head": 139,
+      "slow_client_applied_after_reconnect": 139,
+      "slow_client_positions_contiguous": true
+    },
+    {
+      "ws_buffer": 256,
+      "notifications_written_until_closed": 321,
+      "closed_as_too_slow": 1,
+      "queue_depth_max_seen": 256,
+      "queue_within_limit": true,
+      "observer_applied_all_once": true,
+      "observer_p95_ms": 197,
+      "slow_client_head": 322,
+      "slow_client_applied_after_reconnect": 322,
+      "slow_client_positions_contiguous": true
+    }
+  ],
+  "passed": true
+}

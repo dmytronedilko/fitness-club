@@ -1,0 +1,4 @@
+retention_s,status_before,first_410_after_s,problem_type,after_future_cursor,client_resets,client_applied,client_positions_shown
+10,[200],15.2,cursor-expired,400,1,13,11..13
+20,[200],30.4,cursor-expired,400,1,13,11..13
+40,[200],45.5,cursor-expired,400,1,13,11..13

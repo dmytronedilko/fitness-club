@@ -1,0 +1,7 @@
+group,clients,complete_exactly_once,repeats_dropped,latency_p50_ms,latency_p95_ms,latency_max_ms,note
+"ws, gateway-a",10,10,0,134,197,216,
+"ws, gateway-b",10,10,0,129,198,217,
+"ws, two gateways: a",10,10,0,129,201,217,
+"ws, two gateways: b",10,10,0,129,196,217,
+"sse, through nginx",5,5,0,136,194,215,
+gateways (events read / frames queued),2,,,,,,"gateway-a: read 300, queued 220; gateway-b: read 300, queued 230"

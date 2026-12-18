@@ -33,6 +33,8 @@ tags:
     description: Запис на тренування та місце в черзі очікування
   - name: operations
     description: Довгі операції, що викликають зовнішню систему
+  - name: notifications
+    description: Квитки для каналу WebSocket/SSE, стрічка сповіщень і присутність (канал — у asyncapi.yaml)
 
 paths:
   /health:
@@ -707,6 +709,103 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /v1/ws-tickets:
+    post:
+      tags: [notifications]
+      operationId: createWsTicket
+      summary: Одноразовий квиток для `GET /v1/ws?ticket=` і `GET /v1/sse?ticket=`
+      description: |
+        Квиток дійсний 30 с і спрацьовує один раз. Він запам'ятовує сесію (або JWT), що його попросила:
+        вихід із цієї сесії закриває з'єднання кодом 1008. Користувач береться із запиту, не з тіла.
+      x-course: ws-ticket
+      responses:
+        "201":
+          description: Квиток
+          headers:
+            Cache-Control:
+              schema: {type: string}
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WsTicket"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/CrossOrigin"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /v1/me/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: Стрічка сповіщень користувача за курсором
+      description: |
+        Без `after` — найновіша сторінка. З `after=N` — сповіщення з позицією більшою за N до `head`
+        включно, від найстарішого; `has_more` каже, що сторінку треба продовжити з її останньої позиції.
+        Позиції ростуть на 1 без прогалин. `after` меншого за те, що ще зберігається, — 410: клієнт
+        читає стан без `after` і далі отримує сповіщення каналом.
+      x-course: notification-feed
+      parameters:
+        - name: after
+          in: query
+          schema: {type: integer, minimum: 0}
+          description: Остання позиція, яку клієнт застосував
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+      responses:
+        "200":
+          description: Сторінка стрічки
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "410":
+          description: Історія після цієї позиції вже не зберігається (`cursor-expired`)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/me/notifications/head:
+    get:
+      tags: [notifications]
+      operationId: getNotificationHead
+      summary: Остання позиція стрічки користувача
+      description: |
+        Клієнт спершу підписується на канал, потім читає `head`, потім історію до нього, потім застосовує
+        накопичене в буфері без повторів.
+      x-course: notification-head
+      responses:
+        "200":
+          description: Межа стрічки
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationHead"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/presence:
+    get:
+      tags: [notifications]
+      operationId: getPresence
+      summary: Хто зараз підключений до шлюзу (лише персонал)
+      description: Маршрут рахується, поки діє його оренда; після аварійної зупинки шлюзу присутність зникає не пізніше ніж за `ROUTE_LEASE_S`.
+      x-course: presence
+      responses:
+        "200":
+          description: Підключені користувачі
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresenceList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /v1/enrollments/{id}/accept:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -923,6 +1022,55 @@ components:
           description: "Для `failed`: причина (відмова за предметним правилом або `external-unavailable`)"
         created_at: {type: string, format: date-time}
         updated_at: {type: string, format: date-time}
+    WsTicket:
+      type: object
+      required: [ticket, expires_at]
+      properties:
+        ticket: {type: string}
+        expires_at: {type: string, format: date-time}
+    Notification:
+      type: object
+      required: [pos, kind, payload, created_at]
+      properties:
+        pos: {type: integer, minimum: 1}
+        kind:
+          type: string
+          enum: [enrollment.confirmed, seat.offered, class.cancelled, visit.charged, visit.failed]
+        payload: {type: object}
+        created_at: {type: string, format: date-time}
+    NotificationPage:
+      type: object
+      required: [items, head, has_more]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Notification"
+        head: {type: integer, minimum: 0}
+        has_more: {type: boolean}
+    NotificationHead:
+      type: object
+      required: [head]
+      properties:
+        head: {type: integer, minimum: 0}
+    Presence:
+      type: object
+      required: [user_id, name, connections, gateways]
+      properties:
+        user_id: {type: string}
+        name: {type: string}
+        connections: {type: integer, minimum: 1}
+        gateways:
+          type: array
+          items: {type: string}
+    PresenceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Presence"
     Enrollment:
       type: object
       required:

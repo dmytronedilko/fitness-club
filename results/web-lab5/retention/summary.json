@@ -1,0 +1,53 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:21:38+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.5,
+      2.6,
+      2.5
+    ],
+    "other_running_containers": 0
+  },
+  "maintenance_interval_s": 15,
+  "rows": [
+    {
+      "retention_s": 10,
+      "status_before": [
+        200
+      ],
+      "first_410_after_s": 15.2,
+      "problem_type": "cursor-expired",
+      "after_future_cursor": 400,
+      "client_resets": 1,
+      "client_applied": 13,
+      "client_positions_shown": "11..13"
+    },
+    {
+      "retention_s": 20,
+      "status_before": [
+        200
+      ],
+      "first_410_after_s": 30.4,
+      "problem_type": "cursor-expired",
+      "after_future_cursor": 400,
+      "client_resets": 1,
+      "client_applied": 13,
+      "client_positions_shown": "11..13"
+    },
+    {
+      "retention_s": 40,
+      "status_before": [
+        200
+      ],
+      "first_410_after_s": 45.5,
+      "problem_type": "cursor-expired",
+      "after_future_cursor": 400,
+      "client_resets": 1,
+      "client_applied": 13,
+      "client_positions_shown": "11..13"
+    }
+  ],
+  "passed": true
+}

@@ -71,6 +71,14 @@ x-app: &app
     PUBLISH_POLL_S: ${PUBLISH_POLL_S:-0.2}
     WORKER_ATTEMPTS: ${WORKER_ATTEMPTS:-3}
     WORKER_PAUSE_S: ${WORKER_PAUSE_S:-2}
+    WS_TICKET_TTL_S: ${WS_TICKET_TTL_S:-30}
+    WS_BUFFER: ${WS_BUFFER:-64}
+    WS_HEARTBEAT_S: ${WS_HEARTBEAT_S:-15}
+    WS_PING_TIMEOUT_S: ${WS_PING_TIMEOUT_S:-10}
+    DELIVERY: ${DELIVERY:-fanout}
+    ROUTE_LEASE_S: ${ROUTE_LEASE_S:-6}
+    ROUTE_REMOVAL: ${ROUTE_REMOVAL:-lease}
+    NOTIFICATION_RETENTION_S: ${NOTIFICATION_RETENTION_S:-604800}
     FAULTS: "on"
   volumes:
     - faults:/faults
@@ -192,7 +200,7 @@ services:
     command: ["sh", "/scripts/topics.sh"]
     environment:
       BOOTSTRAP: broker:9092
-      TOPICS: "domain-events:3 domain-events.dlq:1 notifications:3 seat-events:3 entries:${ENTRIES_PARTITIONS:-3}"
+      TOPICS: "domain-events:3 domain-events.dlq:1 notifications:3 notifications.gateway-a:1 notifications.gateway-b:1 seat-events:3 entries:${ENTRIES_PARTITIONS:-3}"
     volumes:
       - ./deploy/kafka:/scripts:ro
     depends_on:

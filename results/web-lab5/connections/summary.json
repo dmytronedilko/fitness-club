@@ -1,0 +1,81 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T00:20:45+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.0,
+      2.6,
+      2.6
+    ],
+    "other_running_containers": 0
+  },
+  "memory": [
+    {
+      "connections": 0,
+      "on_gateway_a": 0,
+      "on_gateway_b": 0,
+      "memory_a_mib": 55.6,
+      "memory_b_mib": 55.1,
+      "mib_per_connection": ""
+    },
+    {
+      "connections": 100,
+      "on_gateway_a": 50,
+      "on_gateway_b": 50,
+      "memory_a_mib": 58.9,
+      "memory_b_mib": 59.1,
+      "mib_per_connection": 0.073
+    },
+    {
+      "connections": 200,
+      "on_gateway_a": 100,
+      "on_gateway_b": 100,
+      "memory_a_mib": 63.5,
+      "memory_b_mib": 63.1,
+      "mib_per_connection": 0.079
+    },
+    {
+      "connections": 300,
+      "on_gateway_a": 150,
+      "on_gateway_b": 150,
+      "memory_a_mib": 67.4,
+      "memory_b_mib": 66.8,
+      "mib_per_connection": 0.078
+    },
+    {
+      "connections": 400,
+      "on_gateway_a": 200,
+      "on_gateway_b": 200,
+      "memory_a_mib": 71.8,
+      "memory_b_mib": 71.3,
+      "mib_per_connection": 0.081
+    }
+  ],
+  "least_conn": [
+    {
+      "moment": "20 connections opened",
+      "on_gateway_a": 10,
+      "on_gateway_b": 10
+    },
+    {
+      "moment": "gateway-b restarted",
+      "on_gateway_a": 10,
+      "on_gateway_b": 0,
+      "kept_on_a_still_open": "10 of 10",
+      "close_codes_of_the_closed": "{1012: 10}"
+    },
+    {
+      "moment": "the closed ones came back",
+      "on_gateway_a": 10,
+      "on_gateway_b": 10
+    },
+    {
+      "moment": "10 more connections opened",
+      "on_gateway_a": 15,
+      "on_gateway_b": 15,
+      "new_ten_went_to": "{'gateway-a': 5, 'gateway-b': 5}"
+    }
+  ],
+  "passed": true
+}

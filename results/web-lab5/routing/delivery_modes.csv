@@ -1,0 +1,3 @@
+mode,events_read_by_gateway_a,events_read_by_gateway_b,frames_queued_a,frames_queued_b,clients_complete,clients,latency_p50_ms,latency_p95_ms
+fanout,200,200,100,100,20,20,103,188
+routed,100,100,100,100,20,20,119,224

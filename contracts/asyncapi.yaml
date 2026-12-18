@@ -17,6 +17,10 @@ servers:
     host: broker:9092
     protocol: kafka
     description: Kafka зі стенда Docker Compose (з хоста — localhost:9094)
+  gateways:
+    host: localhost:8080
+    protocol: ws
+    description: Шлюзи за nginx (`location = /v1/ws`); з'єднання лише з квитком і дозволеним Origin
 
 channels:
   domainEvents:
@@ -42,12 +46,67 @@ channels:
   notifications:
     address: notifications
     description: |
-      Сповіщення користувачам для шлюзів WebSocket (етап 8). Ключ — ідентифікатор користувача,
-      щоб сповіщення одного користувача йшли по порядку. Рядок сповіщення спершу потрапляє в
-      таблицю `notifications`; у тему його переносить `router`.
+      Сповіщення й сигнали шлюзам WebSocket. Ключ — ідентифікатор користувача, щоб сповіщення одного
+      користувача йшли по порядку. Рядок сповіщення й подія пишуться однією транзакцією `worker`;
+      тему наповнює `publisher`. Кожен шлюз читає її у своїй групі споживачів (`gateway-a`, `gateway-b`),
+      тож кожен бачить усе й віддає своїм з'єднанням.
     messages:
-      notification:
-        $ref: "#/components/messages/Notification"
+      notificationCreated:
+        $ref: "#/components/messages/NotificationCreated"
+      sessionEnded:
+        $ref: "#/components/messages/SessionEnded"
+  notificationsGatewayA:
+    address: notifications.gateway-a
+    description: Те саме, але лише для користувачів, що мають дійсний маршрут на gateway-a (DELIVERY=routed, Д5.1)
+    messages:
+      notificationCreated:
+        $ref: "#/components/messages/NotificationCreated"
+      sessionEnded:
+        $ref: "#/components/messages/SessionEnded"
+  notificationsGatewayB:
+    address: notifications.gateway-b
+    description: Те саме для gateway-b
+    messages:
+      notificationCreated:
+        $ref: "#/components/messages/NotificationCreated"
+      sessionEnded:
+        $ref: "#/components/messages/SessionEnded"
+  liveSocket:
+    address: /v1/ws
+    description: |
+      Канал WebSocket до клієнта. Підключення `GET /v1/ws?ticket=` приймається лише з квитком із
+      `POST /v1/ws-tickets` (одноразовий, 30 с) і з `Origin` клієнта; інакше відмова до рукостискання.
+      Кадри сервера — JSON з полем `type`. Кадр `notification` має `pos`, що зростає на 1 для користувача:
+      клієнт застосовує лише кадр із `pos` на одиницю більший за останній застосований, а прогалину читає
+      зі стрічки `GET /v1/me/notifications?after=`. Коди закриття: 1008 (сесія завершилась), 1013 (клієнт
+      не встигає), 1012 (шлюз перезапускається).
+    servers:
+      - $ref: "#/servers/gateways"
+    messages:
+      hello:
+        $ref: "#/components/messages/SocketHello"
+      heartbeat:
+        $ref: "#/components/messages/SocketHeartbeat"
+      notificationFrame:
+        $ref: "#/components/messages/SocketNotification"
+    bindings:
+      ws:
+        method: GET
+        query:
+          type: object
+          required: [ticket]
+          properties:
+            ticket: {type: string}
+  liveEvents:
+    address: /v1/sse
+    description: |
+      Те саме через Server-Sent Events (`GET /v1/sse?ticket=`, Д5.3): поле `id` події — `pos`;
+      після розриву браузер надсилає `Last-Event-ID`, шлюз спершу віддає пропущене зі стрічки.
+    servers:
+      - $ref: "#/servers/gateways"
+    messages:
+      notificationFrame:
+        $ref: "#/components/messages/SocketNotification"
   seatEvents:
     address: seat-events
     description: Інтеграція частин — `seat.released` (Web → DPC) і `seat.assigned` (DPC → Web). Ключ — `class_id`
@@ -83,7 +142,22 @@ operations:
     action: send
     channel:
       $ref: "#/channels/notifications"
-    summary: Сповіщення для шлюзів (етап 8)
+    summary: "`publisher` із таблиці `outbox`: `notification.created` (від `worker`) і `session.ended` (від виходу)"
+  consumeNotifications:
+    action: receive
+    channel:
+      $ref: "#/channels/notifications"
+    summary: Кожен шлюз у власній групі; offset підтверджується після постановки в чергу з'єднань
+  routeNotifications:
+    action: send
+    channel:
+      $ref: "#/channels/notificationsGatewayA"
+    summary: "`router` (DELIVERY=routed) копіює подію лише на шлюзи з дійсним маршрутом користувача"
+  pushToClient:
+    action: send
+    channel:
+      $ref: "#/channels/liveSocket"
+    summary: Шлюз надсилає кадри з'єднанню користувача
   publishSeatReleased:
     action: send
     channel:
@@ -226,12 +300,61 @@ components:
                 const: event.quarantined
               data:
                 $ref: "#/components/schemas/QuarantinedData"
-    Notification:
-      name: notification
-      title: Сповіщення користувачу
-      summary: Одне сповіщення для одного користувача
+    NotificationCreated:
+      name: notification.created
+      title: Створено сповіщення
+      summary: Сповіщення користувачу з позицією у його стрічці
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
       payload:
-        $ref: "#/components/schemas/NotificationBody"
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: notification.created
+              data:
+                $ref: "#/components/schemas/NotificationCreatedData"
+    SessionEnded:
+      name: session.ended
+      title: Сесію завершено
+      summary: Вихід (або новий вхід) закрив сесію; шлюзи закривають з'єднання з цим `session_ref` кодом 1008
+      headers:
+        $ref: "#/components/schemas/KafkaHeaders"
+      payload:
+        allOf:
+          - $ref: "#/components/schemas/CloudEvent"
+          - type: object
+            properties:
+              type:
+                const: session.ended
+              data:
+                $ref: "#/components/schemas/SessionEndedData"
+    SocketHello:
+      name: hello
+      title: Перший кадр
+      payload:
+        type: object
+        required: [type, gateway, heartbeat_s]
+        properties:
+          type: {const: hello}
+          gateway: {type: string}
+          heartbeat_s: {type: number}
+    SocketHeartbeat:
+      name: heartbeat
+      title: Контрольний сигнал
+      summary: Раз на `heartbeat_s` секунд; його інтервал менший за `proxy_read_timeout` nginx (Д5.5)
+      payload:
+        type: object
+        required: [type, t]
+        properties:
+          type: {const: heartbeat}
+          t: {type: string, format: date-time}
+    SocketNotification:
+      name: notification
+      title: Сповіщення
+      payload:
+        $ref: "#/components/schemas/NotificationFrame"
     EntryPassed:
       name: entry.passed
       title: Прохід через турнікет
@@ -360,15 +483,32 @@ components:
         attempts:
           type: integer
           minimum: 1
-    NotificationBody:
+    NotificationCreatedData:
       type: object
-      required: [id, user_id, kind, payload, created_at]
+      required: [user_id, pos, kind, payload, created_at]
       properties:
-        id: {type: integer, description: Порядок у стрічці користувача}
         user_id: {type: string}
+        pos: {type: integer, minimum: 1, description: Позиція у стрічці користувача; росте на 1, без прогалин}
         kind:
           type: string
           enum: [enrollment.confirmed, seat.offered, class.cancelled, visit.charged, visit.failed]
+        payload: {type: object}
+        created_at: {type: string, format: date-time}
+    SessionEndedData:
+      type: object
+      required: [user_id, session_ref]
+      properties:
+        user_id: {type: string}
+        session_ref:
+          type: string
+          description: "`session:<sha256 токена сесії>` або `jwt:<jti>`"
+    NotificationFrame:
+      type: object
+      required: [type, pos, kind, payload, created_at]
+      properties:
+        type: {const: notification}
+        pos: {type: integer, minimum: 1}
+        kind: {type: string}
         payload: {type: object}
         created_at: {type: string, format: date-time}
     EntryEvent:

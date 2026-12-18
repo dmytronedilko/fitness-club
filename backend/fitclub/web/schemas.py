@@ -129,3 +129,40 @@ class Operation(BaseModel):
     reason: str | None
     created_at: Moment
     updated_at: Moment
+
+
+class WsTicket(BaseModel):
+    """A one-time ticket for `GET /v1/ws?ticket=` and `GET /v1/sse?ticket=` (lab 5)."""
+
+    ticket: str
+    expires_at: Moment
+
+
+class Notification(BaseModel):
+    pos: int
+    kind: str
+    payload: dict[str, Any]
+    created_at: Moment
+
+
+class NotificationPage(BaseModel):
+    """Notifications of the user with positions in (after, head], oldest first; `has_more`: read on from the last."""
+
+    items: list[Notification]
+    head: int
+    has_more: bool
+
+
+class NotificationHead(BaseModel):
+    head: int
+
+
+class Presence(BaseModel):
+    user_id: str
+    name: str
+    connections: int
+    gateways: list[str]
+
+
+class PresenceList(BaseModel):
+    items: list[Presence]

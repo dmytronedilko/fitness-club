@@ -1,0 +1,5 @@
+moment,on_gateway_a,on_gateway_b,kept_on_a_still_open,close_codes_of_the_closed,new_ten_went_to
+20 connections opened,10,10,,,
+gateway-b restarted,10,0,10 of 10,{1012: 10},
+the closed ones came back,10,10,,,
+10 more connections opened,15,15,,,"{'gateway-a': 5, 'gateway-b': 5}"
