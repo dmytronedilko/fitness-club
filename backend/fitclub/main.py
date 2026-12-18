@@ -2,6 +2,7 @@
 
 import os
 import shlex
+import socket
 import sys
 from collections.abc import Callable
 
@@ -106,6 +107,10 @@ def _ray() -> None:
     args = shlex.split(os.environ.get("RAY_ARGS", ""))
     if not args:
         sys.exit("ROLE=ray needs RAY_ARGS, e.g. RAY_ARGS='--head --block'")
+    if os.environ.get("RAY_NODE_IP_FROM_HOSTNAME") == "1" and not any(a.startswith("--node-ip-address") for a in args):
+        # Swarm: a container has an overlay address and a gateway address; Ray picks the gateway one, where no other
+        # node can connect. The hostname resolves to the overlay address.
+        args.append(f"--node-ip-address={socket.gethostbyname(socket.gethostname())}")
     os.execvp("ray", ["ray", "start", *args])
 
 

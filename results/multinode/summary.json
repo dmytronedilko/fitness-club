@@ -1,11 +1,11 @@
 {
   "environment": {
-    "measured_at_utc": "2026-12-18T05:19:18+00:00",
+    "measured_at_utc": "2026-12-18T06:27:23+00:00",
     "host": "Darwin arm64, 10 logical CPUs",
     "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
     "host_load_average": [
-      2.4,
-      2.6,
+      1.6,
+      2.0,
       2.6
     ],
     "other_running_containers": 3
@@ -15,71 +15,78 @@
     "swarm-n2 Ready"
   ],
   "rolling_update": {
-    "requests": 3466,
-    "duration_s": 27.2,
-    "ok": 2453,
-    "expected_domain_rejections": 1013,
+    "requests": 6494,
+    "duration_s": 54.3,
+    "ok": 3967,
+    "expected_domain_rejections": 2527,
     "technical_errors": 0,
     "technical_error_share_percent": 0.0,
     "technical_by_kind": {},
     "versions_seen": {
-      "dev": 3466
+      "dev": 6494
     },
     "latency_ms": {
-      "p50": 6.6,
-      "p99": 21.0,
-      "max": 70.2
+      "p50": 6.3,
+      "p99": 24.3,
+      "max": 87.4
     },
     "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests",
-    "rolling_update_s": 15.2,
+    "rolling_update_s": 42.3,
     "image_of_service_after": "swarm-registry:5000/fitclub:v2",
     "passed": true
   },
   "node_failure": {
     "owner_before": {
-      "owner": "coordinator-2",
-      "generation": 308,
+      "owner": "coordinator-1",
+      "generation": 28,
       "node": "swarm-n2"
     },
-    "node_stopped_at_offset_s": 2.0,
+    "node_stopped_at_offset_s": 4.0,
     "takeover": {
-      "owner": "coordinator-1",
-      "generation": 310,
-      "seconds": 4.5
+      "owner": "coordinator-2",
+      "generation": 30,
+      "seconds": 5.5
     },
     "lab3": {
-      "verified": false,
-      "reason": "Ray does not process passes in this Swarm: compute queued 51 passes, ray_tasks_submitted stayed 0"
+      "passes": 270,
+      "accepted": 270,
+      "answers": {
+        "202": 270
+      },
+      "states": {
+        "done": 270
+      },
+      "inside": 270,
+      "ledger_rows": 270,
+      "visits_debited": 270,
+      "effects": 270,
+      "settled_after_s": 0.0,
+      "exactly_once": true
     },
     "lab6_history_check": {
-      "operations": 3693,
+      "operations": 2565,
       "ok": true,
       "violations": []
     },
     "web_during_node_loss": {
-      "requests": 413,
-      "duration_s": 8.6,
-      "ok": 372,
-      "expected_domain_rejections": 0,
-      "technical_errors": 41,
-      "technical_error_share_percent": 9.927,
-      "technical_by_kind": {
-        "technical-RemoteProtocolError": 1,
-        "technical-502": 1,
-        "technical-504": 39
-      },
+      "requests": 5994,
+      "duration_s": 46.3,
+      "ok": 5184,
+      "expected_domain_rejections": 810,
+      "technical_errors": 0,
+      "technical_error_share_percent": 0.0,
+      "technical_by_kind": {},
       "versions_seen": {
-        "dev": 372,
-        "none": 40
+        "dev": 5994
       },
       "latency_ms": {
-        "p50": 8.7,
-        "p99": 1003.7,
-        "max": 1011.6
+        "p50": 5.5,
+        "p99": 46.9,
+        "max": 1513.3
       },
       "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests"
     },
-    "services_converged_after_node_start_s": 21.9,
+    "services_converged_after_node_start_s": 13.6,
     "passed": true
   },
   "passed": true
