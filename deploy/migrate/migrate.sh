@@ -15,7 +15,10 @@
 set -eu
 
 DIR="${MIGRATIONS_DIR:-/migrations}"
-URL="${DATABASE_URL:?set DATABASE_URL}"
+# the URL may come from a Docker secret (Swarm): DATABASE_URL_FILE=/run/secrets/database_url
+if [ -z "${DATABASE_URL:-}" ] && [ -n "${DATABASE_URL_FILE:-}" ]; then DATABASE_URL="$(cat "$DATABASE_URL_FILE")"; fi
+export DATABASE_URL
+URL="${DATABASE_URL:?set DATABASE_URL or DATABASE_URL_FILE}"
 TO=""
 LIST=""
 while [ $# -gt 0 ]; do

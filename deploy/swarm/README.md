@@ -1,55 +1,29 @@
-# Docker Swarm (Д6.4)
+# Docker Swarm (Д6.4, Web і DPC)
 
-Потрібні два вузли. Команди – з кореня проєкту на першому вузлі.
+Один стек `stack.yaml` для всього продукту: Web (`app`, `gateway`, `publisher`, `worker`, `nginx`), DPC (`compute`, `coordinator` ×2, `etcd`,
+Ray head і два workers), стан (Postgres, Kafka, Redis, flagd, симулятор). Один образ `fitclub` запускає всі ролі (`ROLE`). Поза стеком — Spark, потокова задача,
+спостережуваність і Keycloak: їм не вистачає пам'яті на двох навчальних вузлах, і від них не залежить жоден пункт ЛР3 чи ЛР6.
+
+- **Томи:** `pgdata`, `kafkadata`, `etcddata`, `simdata` — локальні, на вузлі з міткою `db=true` (рівно один вузол). Перезапуск на ньому зберігає дані; втрата вузла чи перенесення мітки локальний том не переносить.
+- **Секрети:** `database_url`, `api_token`, `jwt_secret`, `postgres_password` — Docker secrets (`/run/secrets/...`); код читає їх зі змінних `*_FILE` (`platform/config.py`, `deploy/migrate/migrate.sh`). `tools/swarm.sh` створює випадкові значення в `.swarm/` (не комітиться).
+- **Оновлення:** `app` — `stop-first`, по одному завданню, перевірка `/ready`, автоматичний відкат; `docker service update --image <реєстр>/fitclub:v2 fitclub_app`.
+- **Порти:** `nginx` (8080) і `compute` (8000) опубліковані в режимі `host` — кожен вузол відповідає на власній адресі, їх перелічує зовнішній балансувальник. У вкладеному Docker на одній машині ingress-маршрутизація Swarm віддавала з хоста лише половину з'єднань, тому її не використано.
+- **Gateway і Ray:** `gateway` не має автоматичного відкату; його підключення й відновлення клієнтів перевіряються окремо. Ray у цьому Swarm passes не обробив (див. звіт DPC ЛР6).
+
+## Два вузли на одній машині
 
 ```sh
-docker swarm init --advertise-addr <IP>            # на другому вузлі – надрукована команда join
-docker node update --label-add db=true <вузол>     # тут працюватимуть postgres і broker
-
-docker service create --name registry --publish 5000:5000 registry:2
-docker build -t localhost:5000/project-web:dev ./server
-docker build -t localhost:5000/project-external-sim:dev ./tools/external-sim
-docker build -f configs/swarm/Dockerfile.migrate -t localhost:5000/project-migrate:dev .
-docker push localhost:5000/project-web:dev
-docker push localhost:5000/project-external-sim:dev
-docker push localhost:5000/project-migrate:dev
-
-docker stack deploy -c configs/swarm/stack.yaml web
-docker service ps web_app
-docker build -t localhost:5000/project-web:v2 ./server
-docker push localhost:5000/project-web:v2
-docker service update --image localhost:5000/project-web:v2 web_app
+make down                       # стенд compose і Swarm разом не вміщуються в пам'ять ВМ
+tools/swarm.sh up               # два вузли Docker-in-Docker (privileged), реєстр, образи, секрети, стек
+tools/swarm.sh status
+uv run --project backend python experiments/multinode/swarm.py   # rolling update і зупинка вузла swarm-n2
+tools/swarm.sh down             # прибрати вузли, реєстр і томи
 ```
 
-`app` і `gateway` мають по два завдання (task), не більше одного на вузол.
-Оновлення `stop-first` спочатку зупиняє одне старе завдання й запускає заміну на звільненому
-вузлі. Тимчасово лишається один екземпляр. Третій вузол для заміни не потрібен.
-Для `app` задано перевірку `/ready` і автоматичний відкат за помилки в межах `monitor`.
-У `gateway` немає такої перевірки й автоматичного відкату. Його підключення та відновлення
-клієнтів перевіряються окремо. Сам успіх команди оновлення не підтверджує готовності.
-
-Симулятор зберігає результати в томі `simdata` на вузлі з міткою `db=true`.
-Цю мітку має рівно один вузол. Перезапуск на ньому зберігає дані. Втрата вузла
-або перенесення мітки на інший вузол не переносить локальний том.
+`docker swarm init` на самому Docker хоста не виконується: вузли — два контейнери. Для справжніх машин: `docker swarm init --advertise-addr <IP>`, на другому вузлі `docker swarm join`,
+`docker node update --label-add db=true <вузол>`, зібрати й запушити образи (`fitclub`, `fitclub-membership-sim`, `fitclub-migrate` із `deploy/swarm/Dockerfile.migrate`), створити чотири секрети й `docker stack deploy -c deploy/swarm/stack.yaml fitclub`
+(файл `experiments.yaml` лише для дослідів: відкриває Postgres на 15432).
 
 ## Керовані відмови
 
-У базовому стеку `FAULTS=off`, бо локальні томи різних вузлів не утворюють спільного каталогу.
-Конфігурація [faults.yaml](faults.yaml) вмикає механізм і підключає `/faults`. Для неї на кожному
-вузлі в один абсолютний шлях, наприклад `/srv/course-faults`, змонтовано **ту саму спільну файлову
-систему**. Вона підтримує атомарне видалення файлу між клієнтами й дозволяє запис контейнерам.
-Окремі локальні каталоги з однаковими назвами не підходять.
-
-```sh
-export FAULTS_DIR=/srv/course-faults
-docker stack deploy -c configs/swarm/stack.yaml -c configs/swarm/faults.yaml web
-```
-
-Файл точки відмови створюють у цьому каталозі, а журнал перевіряють через
-`docker service logs <ім’я_сервісу>`. Механізм та імена точок описано в [FAULTS.md](../../docs/FAULTS.md).
-
-## Реєстр і змінні
-
-Стек бере образи з реєстру, доступного з усіх вузлів. Наведений локальний реєстр призначений
-для навчального середовища, інший задається через `REGISTRY`. `docker stack deploy` не читає
-`.env`, тому потрібні змінні експортуйте в оболонці.
+У стеку `FAULTS=off`: локальні томи різних вузлів не утворюють спільного каталогу. [faults.yaml](faults.yaml) вмикає механізм за наявності спільної файлової системи на всіх вузлах (`FAULTS_DIR`); у перевірці він не використовувався.

@@ -1,0 +1,86 @@
+{
+  "environment": {
+    "measured_at_utc": "2026-12-18T05:19:18+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.4,
+      2.6,
+      2.6
+    ],
+    "other_running_containers": 3
+  },
+  "nodes": [
+    "swarm-n1 Ready Leader",
+    "swarm-n2 Ready"
+  ],
+  "rolling_update": {
+    "requests": 3466,
+    "duration_s": 27.2,
+    "ok": 2453,
+    "expected_domain_rejections": 1013,
+    "technical_errors": 0,
+    "technical_error_share_percent": 0.0,
+    "technical_by_kind": {},
+    "versions_seen": {
+      "dev": 3466
+    },
+    "latency_ms": {
+      "p50": 6.6,
+      "p99": 21.0,
+      "max": 70.2
+    },
+    "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests",
+    "rolling_update_s": 15.2,
+    "image_of_service_after": "swarm-registry:5000/fitclub:v2",
+    "passed": true
+  },
+  "node_failure": {
+    "owner_before": {
+      "owner": "coordinator-2",
+      "generation": 308,
+      "node": "swarm-n2"
+    },
+    "node_stopped_at_offset_s": 2.0,
+    "takeover": {
+      "owner": "coordinator-1",
+      "generation": 310,
+      "seconds": 4.5
+    },
+    "lab3": {
+      "verified": false,
+      "reason": "Ray does not process passes in this Swarm: compute queued 51 passes, ray_tasks_submitted stayed 0"
+    },
+    "lab6_history_check": {
+      "operations": 3693,
+      "ok": true,
+      "violations": []
+    },
+    "web_during_node_loss": {
+      "requests": 413,
+      "duration_s": 8.6,
+      "ok": 372,
+      "expected_domain_rejections": 0,
+      "technical_errors": 41,
+      "technical_error_share_percent": 9.927,
+      "technical_by_kind": {
+        "technical-RemoteProtocolError": 1,
+        "technical-502": 1,
+        "technical-504": 39
+      },
+      "versions_seen": {
+        "dev": 372,
+        "none": 40
+      },
+      "latency_ms": {
+        "p50": 8.7,
+        "p99": 1003.7,
+        "max": 1011.6
+      },
+      "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests"
+    },
+    "services_converged_after_node_start_s": 21.9,
+    "passed": true
+  },
+  "passed": true
+}

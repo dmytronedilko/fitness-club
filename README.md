@@ -456,7 +456,7 @@ DELIVERY=routed docker compose --profile core --profile rt up -d --force-recreat
 | Д6.1 ADR змінених вимог | `docs/adr/0003-paired-enrollment-rollout.md` | прочитати |
 | Д6.2 канарка на частину трафіку | `compose.yaml` (`app-canary`), `deploy/nginx/start.sh` (`CANARY_WEIGHT`), заголовки `X-App-Version`, `X-Pool` | дослід `web-lab6/canary` |
 | Д6.3 прапорці окремою службою | `platform/flags.py` (OFREP), `compose.yaml` (`flags`, flagd), `deploy/flags/flags.json` | `make test` (`test_flags.py`); досліди `web-lab6/rollout`, `web-lab6/canary` |
-| Д6.4 кілька вузлів | етап 12 | — |
+| Д6.4 кілька вузлів | `deploy/swarm/stack.yaml`, `tools/swarm.sh`, `deploy/swarm/README.md` | `uv run --project backend python experiments/multinode/swarm.py` (після `tools/swarm.sh up`); числа — `results/multinode/` |
 
 **Порядок оновлення.** (1) `014` expand — додає `seats` і `partner_user_id`, нічого не вимагає: попередня версія працює, її рядки мають `seats = NULL` (читаються як 1 місце). (2) Розгортання нової версії `app-a`, потім `app-b`
 (`tools/rolling-update.sh`), прапорець `paired-enrollment` ще вимкнений. (3) Перевірка даних і backfill: `migrations/pre/015.sh` ставить `seats = 1` порціями по 1000 (кожна порція — окрема транзакція, `FOR UPDATE SKIP LOCKED`); у `migrate.sh` він
@@ -664,7 +664,7 @@ DPC API: `GET /v1/coordinator` (власник, покоління, чинне �
 | Д6.1 лінеаризовність історії одного регістра | `coordination/linearizability.py` | `make test` (`test_coordination.py`), дослід `linearizability` |
 | Д6.2 годинники Лемпорта в журналах | `coordination/lamport.py`, журнали `coordinator.*` і `worker.seat_assigned`, `seat_history.lamport` | `make test`, дослід `lamport` |
 | Д6.3 ADR координації | `docs/adr/0002-seat-allocator-coordination.md` | прочитати |
-| Д6.4 кілька вузлів | етап 12 | — |
+| Д6.4 кілька вузлів | `deploy/swarm/stack.yaml`, `tools/swarm.sh`, `deploy/swarm/README.md` | `uv run --project backend python experiments/multinode/swarm.py` (після `tools/swarm.sh up`); числа — `results/multinode/` |
 | Контракт `seat.released` / `seat.assigned` | `contracts/asyncapi.yaml`, `web/seats.py` (`apply_assignment`), `jobs/worker.py` | `make contracts`, `make verify-stack`, дослід `integration` |
 
 **Контракт подій** (тема `seat-events`, 3 партиції, ключ `class_id`, формат CloudEvents, `schema_version` 1). `seat.released`: `enrollment_id`, `class_id`, `user_id`,

@@ -1,0 +1,5 @@
+# Only for the experiments on the two local nodes (tools/swarm.sh): the experiments read the database from the host.
+services:
+  postgres:
+    ports:
+      - {target: 5432, published: 15432, mode: ingress}

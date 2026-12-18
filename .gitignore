@@ -42,6 +42,7 @@ reports/out/
 
 # DPC lab 5: full Spark logs of the stream runs (27 MB), recreated by the experiments
 results/dpc-lab5/logs/
+.swarm/
 
 # Not for the repository: task text, plan, defence notes
 PROMPT.md

@@ -11,11 +11,20 @@ def _float(name: str, default: float) -> float:
     return float(os.environ.get(name, default))
 
 
+def _secret(name: str, default: str) -> str:
+    """A secret from `NAME_FILE` (a Docker secret is mounted as a file, /run/secrets/...) or from `NAME`."""
+    path = os.environ.get(name + "_FILE")
+    if path:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read().strip()
+    return os.environ.get(name, default)
+
+
 ROLE = os.environ.get("ROLE", "api")
 INSTANCE = os.environ.get("INSTANCE", ROLE)
 PORT = _int("PORT", 8000)
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://app:app@localhost:5432/app")
+DATABASE_URL = _secret("DATABASE_URL", "postgresql://app:app@localhost:5432/app")
 POOL_MIN = _int("POOL_MIN", 1)
 POOL_SIZE = _int("POOL_SIZE", 10)
 POOL_TIMEOUT_S = _float("POOL_TIMEOUT_S", 2.0)
@@ -54,7 +63,7 @@ OIDC_INTERNAL_URL = os.environ.get("OIDC_INTERNAL_URL", OIDC_ISSUER)
 CLIENT_ORIGIN = os.environ.get("CLIENT_ORIGIN", "http://localhost:8081")
 
 # DPC API (role compute): Bearer token of the /v1 routes.
-API_TOKEN = os.environ.get("API_TOKEN", "dev-token")
+API_TOKEN = _secret("API_TOKEN", "dev-token")
 RAY_ADDRESS = os.environ.get("RAY_ADDRESS", "ray://localhost:10001")
 RUNNER_URL = os.environ.get("RUNNER_URL", "http://localhost:8000")
 ETCD_URL = os.environ.get("ETCD_URL", "http://localhost:2379")
@@ -85,7 +94,7 @@ RATE_LIMIT_PER_MIN = _int("RATE_LIMIT_PER_MIN", 120)  # changing requests per us
 # Web API: login and access (lab 3).
 SESSION_TTL_S = _int("SESSION_TTL_S", 8 * 3600)
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "off") == "on"  # on behind TLS; the local stand is plain HTTP
-JWT_SECRET = os.environ.get("JWT_SECRET", "dev-only-jwt-secret-change-me-32b")
+JWT_SECRET = _secret("JWT_SECRET", "dev-only-jwt-secret-change-me-32b")
 JWT_TTL_S = _int("JWT_TTL_S", 900)
 LOGIN_MAX_FAILURES = _int("LOGIN_MAX_FAILURES", 5)  # failures per login; 0 turns the limit off
 LOGIN_MAX_FAILURES_PER_IP = _int("LOGIN_MAX_FAILURES_PER_IP", 30)
