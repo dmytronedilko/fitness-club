@@ -40,6 +40,9 @@ Thumbs.db
 # Built reports: sources and the template are committed, the PDFs are not
 reports/out/
 
+# DPC lab 5: full Spark logs of the stream runs (27 MB), recreated by the experiments
+results/dpc-lab5/logs/
+
 # Not for the repository: task text, plan, defence notes
 PROMPT.md
 PLAN.md

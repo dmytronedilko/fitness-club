@@ -1,0 +1,30 @@
+{
+  "seed": 20261217,
+  "reference": {
+    "name": "trainers",
+    "rows": 200,
+    "key": "trainer_id",
+    "key_prefix": "t",
+    "key_width": 4,
+    "hot_key": "t-star",
+    "columns": {
+      "name": {"kind": "format", "template": "Тренер {n}"},
+      "specialty": {
+        "kind": "choice",
+        "values": ["йога", "кросфіт", "пілатес", "силові", "стретчинг", "кардіо"]
+      }
+    }
+  },
+  "facts": {
+    "name": "history",
+    "rows": 120000,
+    "columns": {
+      "visit_id": {"kind": "seq", "prefix": "v", "width": 10},
+      "club_id": {"kind": "choice", "values": ["club-center", "club-saltivka"], "weights": [3, 2]},
+      "member_id": {"kind": "custom", "function": "member_id"},
+      "trainer_id": {"kind": "ref", "table": "trainers", "hot_share": 0.3},
+      "start": {"kind": "custom", "function": "visit_start"},
+      "minutes": {"kind": "custom", "function": "visit_minutes"}
+    }
+  }
+}

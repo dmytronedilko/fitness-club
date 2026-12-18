@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ProblemView } from "@/components/problem";
+import { LoadPanel, VisitsReport } from "@/components/analytics";
 import { NoShows, StaysHistogram, VisitsForecast } from "@/components/forecasts";
 import { StaffOnly } from "@/components/user";
 import { ApiError } from "@/lib/client";
@@ -78,6 +79,8 @@ function Admin() {
       <VisitsForecast />
       <StaysHistogram />
       <NoShows />
+      <VisitsReport />
+      <LoadPanel />
     </>
   );
 }

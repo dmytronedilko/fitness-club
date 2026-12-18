@@ -1,0 +1,44 @@
+{
+  "experiment": "dpc-lab4/dataset",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:04:15+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.9,
+      2.8,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "seed": 20261217,
+  "command": "python generate_history.py /spec/history.json --out /data/<name> --extend /spec/club_columns.py --rows <N> --jobs 4",
+  "datasets": [
+    {
+      "dataset": "small",
+      "rows": 120000,
+      "hot": 35752,
+      "first": "2026-09-01 07:00:00+00:00",
+      "last": "2026-11-29 21:59:00+00:00",
+      "md5": "d076952454c8c9f42ffcc7ef21310af0",
+      "size_bytes": 1855230,
+      "files": 1,
+      "hot_share": 0.2979
+    },
+    {
+      "dataset": "big",
+      "rows": 20000000,
+      "hot": 6001837,
+      "first": "2026-09-01 07:00:00+00:00",
+      "last": "2026-11-29 21:59:00+00:00",
+      "md5": "80a64a6433b3089905f1fb712220e37b",
+      "size_bytes": 273944406,
+      "files": 98,
+      "hot_share": 0.3001
+    }
+  ],
+  "reproducible": true,
+  "md5_small": "d076952454c8c9f42ffcc7ef21310af0",
+  "md5_small_again": "d076952454c8c9f42ffcc7ef21310af0",
+  "passed": true
+}

@@ -1,0 +1,40 @@
+{
+  "experiment": "dpc-lab4/publish",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:38:56+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.1,
+      5.2,
+      5.4
+    ],
+    "other_running_containers": 0
+  },
+  "results": [
+    {
+      "mode": "atomic",
+      "responses": 830,
+      "old_run_seen": 694,
+      "new_run_seen": 136,
+      "torn": 0,
+      "torn_no_report": 0,
+      "torn_wrong_rows": 0,
+      "went_back_to_old": 0,
+      "final_equal": true
+    },
+    {
+      "mode": "in-place",
+      "responses": 925,
+      "old_run_seen": 701,
+      "new_run_seen": 189,
+      "torn": 35,
+      "torn_no_report": 35,
+      "torn_wrong_rows": 0,
+      "went_back_to_old": 0,
+      "final_equal": true
+    }
+  ],
+  "in_place_tears": true,
+  "passed": true
+}

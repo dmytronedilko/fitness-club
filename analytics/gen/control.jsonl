@@ -1,0 +1,7 @@
+{"event_id": "control-1", "event_time": "2026-10-12T08:00:00.000Z", "member_id": "p1", "club_id": "g1", "direction": "in"}
+{"event_id": "control-2", "event_time": "2026-10-12T08:05:00.000Z", "member_id": "p2", "club_id": "g2", "direction": "in"}
+{"event_id": "control-3", "event_time": "2026-10-12T08:14:59.999Z", "member_id": "p1", "club_id": "g1", "direction": "out"}
+{"event_id": "control-4", "event_time": "2026-10-12T08:15:00.000Z", "member_id": "p3", "club_id": "g1", "direction": "in"}
+{"event_id": "control-5", "event_time": "2026-10-12T08:16:00.000Z", "member_id": "p4", "club_id": "g2", "direction": "in"}
+{"event_id": "control-6", "event_time": "2026-10-12T08:29:59.999Z", "member_id": "p2", "club_id": "g2", "direction": "out"}
+{"event_id": "tick-control", "event_time": "2026-10-12T09:00:00.000Z", "member_id": "tick", "club_id": "tick", "direction": "tick"}

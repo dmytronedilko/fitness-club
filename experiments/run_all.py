@@ -61,6 +61,20 @@ EXPERIMENTS = [
     ("dpc-lab3/backpressure", "dpc_lab3/backpressure.py"),
     ("dpc-lab3/actors-vs-tasks", "dpc_lab3/actors_vs_tasks.py"),
     ("dpc-lab3/ray-integral", "dpc_lab3/ray_integral.py"),
+    ("dpc-lab4/dataset", "dpc_lab4/dataset.py"),
+    ("dpc-lab4/report", "dpc_lab4/report.py"),
+    ("dpc-lab4/skew", "dpc_lab4/skew.py"),
+    ("dpc-lab4/broadcast", "dpc_lab4/broadcast.py"),
+    ("dpc-lab4/partitions", "dpc_lab4/partitions.py"),
+    ("dpc-lab4/publish", "dpc_lab4/publish.py"),
+    ("dpc-lab4/executor-kill", "dpc_lab4/executor_kill.py"),
+    ("dpc-lab5/dedup", "dpc_lab5/dedup.py"),
+    ("dpc-lab5/windows", "dpc_lab5/windows.py"),
+    ("dpc-lab5/watermark", "dpc_lab5/watermark.py"),
+    ("dpc-lab5/recovery", "dpc_lab5/recovery.py"),
+    ("dpc-lab5/panel-batch", "dpc_lab5/panel_batch.py"),
+    ("dpc-lab5/sliding", "dpc_lab5/sliding.py"),
+    ("dpc-lab5/sessions", "dpc_lab5/sessions.py"),
 ]
 
 

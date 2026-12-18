@@ -1,0 +1,11 @@
+variant,repeat,job_s,wall_s,equal,exchanges,broadcast_exchanges,join,stages,tasks,shuffle_read_mb,join_tasks,join_max_ms,join_median_ms,join_max_records,app_id
+broadcast,1,8.75,13.12,True,1,1,BroadcastHashJoin,8,218,0.6,,,,,app-20261218013039-0080
+shuffle,1,11.06,14.86,True,2,0,SortMergeJoin,8,215,175.5,200,2114,67.5,6001838,app-20261218013100-0081
+broadcast,2,7.16,10.75,True,1,1,BroadcastHashJoin,8,218,0.6,,,,,app-20261218013119-0082
+shuffle,2,11.08,14.93,True,2,0,SortMergeJoin,8,215,175.5,200,2009,88.0,6001838,app-20261218013141-0083
+broadcast,3,7.39,11.14,True,1,1,BroadcastHashJoin,8,218,0.6,,,,,app-20261218013200-0084
+shuffle,3,11.61,15.45,True,2,0,SortMergeJoin,8,215,175.5,200,2287,74.5,6001838,app-20261218013220-0085
+broadcast,4,7.61,11.21,True,1,1,BroadcastHashJoin,8,218,0.6,,,,,app-20261218013239-0086
+shuffle,4,12.23,16.1,True,2,0,SortMergeJoin,8,215,175.5,200,2343,80.0,6001838,app-20261218013259-0087
+broadcast,5,8.17,11.99,True,1,1,BroadcastHashJoin,8,218,0.6,,,,,app-20261218013320-0088
+shuffle,5,12.26,16.69,True,2,0,SortMergeJoin,8,215,175.5,200,2421,73.0,6001838,app-20261218013340-0089

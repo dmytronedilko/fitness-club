@@ -49,12 +49,17 @@ verify-stack:
 	  docker version -f '{{.Server.Version}}' >/dev/null 2>&1 \
 	  || { echo "verify-stack: Docker daemon does not answer; the stand was NOT checked"; exit 1; }
 	$(COMPOSE) --profile core --profile rt --profile ray up -d --build
-	cd backend && uv run --frozen pytest -v -m "stack and not ray"
+	cd backend && uv run --frozen pytest -v -m "stack and not ray and not analytics"
 	@# DPC lab 3: the same stand with the passes processed in Ray, then back to the default execution
 	EXECUTION=ray $(COMPOSE) --profile core --profile rt --profile ray up -d compute
 	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
 	cd backend && uv run --frozen pytest -v -m "stack and ray"; status=$$?; \
 	  $(COMPOSE) --profile core --profile rt --profile ray up -d compute; exit $$status
+	@# DPC labs 4 and 5: Spark and the stream job; the Ray nodes are stopped first, the machine has no room for both
+	$(COMPOSE) --profile ray stop
+	$(COMPOSE) --profile core --profile spark --profile stream up -d --build
+	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
+	cd backend && uv run --frozen pytest -v -m analytics
 
 experiments:
 	@test -f experiments/run_all.py || { echo "there are no experiments yet (they start at stage 2)"; exit 1; }

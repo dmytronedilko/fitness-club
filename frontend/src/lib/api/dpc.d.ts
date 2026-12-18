@@ -244,10 +244,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reports/main/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Запустити пакетний звіт «відвідування за тренерами й годинами» у Spark
+         * @description Запит іде в запускач задач (`spark-runner`); сама задача читає Parquet `history` і довідник
+         *     `trainers`, робить `join` та `groupBy` і публікує результат атомарно: нова тека + покажчик
+         *     `current.json`, який замінюється перейменуванням. Поки задача працює, `GET /v1/reports/main`
+         *     віддає попередній звіт. Тіло необов'язкове; поля вибирають набір даних і спосіб виконання
+         *     (для дослідів: `join`, `skew`, `partitions`, `aqe`, `publish`, `conf`).
+         */
+        post: operations["refreshReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/main": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Стан останньої задачі й опублікований звіт */
+        get: operations["getReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reports/main/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Той самий звіт, обчислений без Spark (DuckDB) з тих самих файлів */
+        get: operations["getReportReference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/panel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Фіналізовані 15-хвилинні вікна, записані потоковою задачею
+         * @description Лише фіналізовані вікна: вікно потрапляє сюди, коли водяний знак (найбільший час події мінус
+         *     затримка) пройшов його кінець. Останнє вікно скінченного набору подій фіналізує подія з часом
+         *     не раніше «кінець вікна + затримка» (службова подія `tick` генератора).
+         */
+        get: operations["getPanel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/panel/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ті самі вікна, обчислені пакетно з тих самих подій теми
+         * @description Читає тему до кінця, відкидає повтори `event_id`, відносить кожну подію у вікно за часом події,
+         *     лишає вікна, які пройшов водяний знак. Для подій у межах допустимого запізнення збігається зі
+         *     `GET /v1/panel` за ключами `club_id`, `window_start` і значеннями `in`, `out`.
+         */
+        get: operations["getPanelBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        ReportRequest: {
+            /**
+             * @description Каталог /data/<dataset> з теками history і trainers
+             * @default small
+             */
+            dataset: string;
+            /**
+             * @default auto
+             * @enum {string}
+             */
+            join: "auto" | "broadcast" | "shuffle";
+            /**
+             * @default none
+             * @enum {string}
+             */
+            skew: "none" | "salt";
+            /** @default 16 */
+            salt_buckets: number;
+            partitions?: number;
+            /**
+             * @default on
+             * @enum {string}
+             */
+            aqe: "on" | "off";
+            /**
+             * @description in-place — лише для досліду Д4.3
+             * @default atomic
+             * @enum {string}
+             */
+            publish: "atomic" | "in-place";
+            /** @default 0 */
+            pause_s: number;
+            conf?: string[];
+        };
+        ReportJob: {
+            run?: string;
+            /** @enum {string} */
+            state: "none" | "running" | "done" | "failed" | "unknown";
+            exit_code?: number | null;
+            seconds?: number;
+            started?: number;
+            detail?: string;
+        };
+        /** @description Ключ — (`trainer_id`, `hour`); `visits` і `total_minutes` цілі, `avg_minutes` = `total_minutes` / `visits` */
+        ReportRow: {
+            trainer_id: string;
+            trainer_name: string;
+            hour: number;
+            visits: number;
+            total_minutes: number;
+            avg_minutes: number;
+        };
+        Report: {
+            job: components["schemas"]["ReportJob"];
+            /** @description Опублікований звіт; `null`, поки жодного не опубліковано */
+            report: {
+                run?: string;
+                published_at?: number;
+                dataset?: string;
+                app_id?: string;
+                seconds?: number;
+                args?: Record<string, never>;
+            } | null;
+            rows: components["schemas"]["ReportRow"][];
+        };
+        /** @description Ключ — (`club_id`, `window_start`); вікно `[window_start, window_end)`; `batch_id` і `written_at` — службові */
+        PanelWindow: {
+            club_id: string;
+            /** Format: date-time */
+            window_start: string;
+            /** Format: date-time */
+            window_end: string;
+            in: number;
+            out: number;
+            batch_id?: number;
+            /** Format: date-time */
+            written_at?: string;
+        };
+        Panel: {
+            /** @enum {string} */
+            source?: "stream" | "batch";
+            topic?: string;
+            /** Format: date-time */
+            watermark?: string | null;
+            events?: number;
+            windows: components["schemas"]["PanelWindow"][];
+        };
         Problem: {
             /** Format: uri */
             type: string;
@@ -1017,6 +1206,198 @@ export interface operations {
                 };
             };
             500: components["responses"]["InternalError"];
+        };
+    };
+    refreshReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description Задачу прийнято */
+            202: {
+                headers: {
+                    Location?: string;
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        job: components["schemas"]["ReportJob"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Немає такого набору даних */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Звіт уже обчислюється */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Некоректний параметр */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Запускач задач недоступний */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Задача й рядки опублікованого звіту */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Report"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Звіт ще не обчислювався */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getReportReference: {
+        parameters: {
+            query?: {
+                dataset?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Еталонні рядки */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dataset: string;
+                        engine: string;
+                        rows: components["schemas"]["ReportRow"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Немає такого набору даних */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getPanel: {
+        parameters: {
+            query?: {
+                club_id?: string;
+                /** @description Таблиця результату (для дослідів) */
+                table?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Вікна */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Panel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPanelBatch: {
+        parameters: {
+            query?: {
+                club_id?: string;
+                topic?: string;
+                watermark_minutes?: number;
+                window_minutes?: number;
+                slide_minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Вікна */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Panel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            /** @description Немає такої теми */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
         };
     };
 }

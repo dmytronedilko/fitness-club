@@ -9,6 +9,33 @@ export type Direction = Schemas["Direction"];
 export type ComputeJob = Schemas["ComputeJob"];
 export type Histogram = Schemas["Histogram"];
 export type NoShowForecast = Schemas["NoShowForecast"];
+export type Report = Schemas["Report"];
+export type ReportRow = Schemas["ReportRow"];
+export type Panel = Schemas["Panel"];
+export type PanelWindow = Schemas["PanelWindow"];
+
+export interface TrainerTotal {
+  trainer_id: string;
+  trainer_name: string;
+  visits: number;
+  hours: number;
+}
+
+/** Visits and hours per trainer: the average is never taken from averages, only sums are added. */
+export function trainerTotals(rows: ReportRow[]): TrainerTotal[] {
+  const byTrainer = new Map<string, { name: string; visits: number; minutes: number }>();
+  for (const row of rows) {
+    const total = byTrainer.get(row.trainer_id) ?? { name: row.trainer_name, visits: 0, minutes: 0 };
+    total.visits += row.visits;
+    total.minutes += row.total_minutes;
+    byTrainer.set(row.trainer_id, total);
+  }
+  return [...byTrainer.entries()]
+    .map(([trainer_id, t]) => ({ trainer_id, trainer_name: t.name, visits: t.visits, hours: t.minutes / 60 }))
+    .sort((a, b) => b.visits - a.visits || a.trainer_id.localeCompare(b.trainer_id));
+}
+
+const JOB_FINAL = new Set(["done", "failed"]);
 
 const FINAL = new Set<Entry["state"]>(["done", "rejected", "failed"]);
 
@@ -71,6 +98,23 @@ export function createOps(
     stays: (source: "ledger" | "generated") => request<Histogram>(`/histogram?source=${source}`),
     /** No-shows of the classes of the next `days` days, by Monte Carlo. */
     noShows: (days: number) => post<NoShowForecast>("/no-shows", { horizon_days: days }),
+    /** The panel of finalized 15-minute windows (the stream job), the newest windows last. */
+    panel: () => request<Panel>("/panel"),
+    report: () => request<Report>("/reports"),
+    /**
+     * Starts the report and follows the job until it is done or failed. The previous report stays readable the whole
+     * time: it is replaced atomically by the new one.
+     */
+    refreshReport: async (onState: (report: Report) => void, { pollMs = 1000, attempts = 300 } = {}): Promise<Report> => {
+      const started = await request<{ job: Report["job"] }>("/reports/refresh", { method: "POST" });
+      for (let i = 0; i < attempts; i++) {
+        await wait(pollMs);
+        const report = await request<Report>("/reports");
+        onState(report);
+        if (report.job.run === started.job.run && JOB_FINAL.has(report.job.state)) return report;
+      }
+      throw new ApiError(0, "network", "The report did not finish in time", null, null);
+    },
     clubLoad: (clubId: string) => request<ClubLoad>(`/club-load/${encodeURIComponent(clubId)}`),
     /**
      * Sends one pass and follows it to its final state. `onState` sees every answer on the way.

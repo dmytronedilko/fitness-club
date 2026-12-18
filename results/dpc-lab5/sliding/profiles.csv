@@ -1,0 +1,2 @@
+distinct_events,windows_stream_sliding,windows_batch_sliding,windows_tumbling,equal_to_batch,different,sum_in_out_sliding,three_times_distinct,sum_in_out_tumbling,exit_code
+2414,52,52,16,True,0,7242,7242,2414,0

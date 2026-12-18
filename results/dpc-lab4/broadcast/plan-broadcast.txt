@@ -1,0 +1,94 @@
+== Physical Plan ==
+Execute InsertIntoHadoopFsRelationCommand (16)
++- WriteFiles (15)
+   +- * Project (14)
+      +- * HashAggregate (13)
+         +- Exchange (12)
+            +- * HashAggregate (11)
+               +- * Project (10)
+                  +- * BroadcastHashJoin Inner BuildRight (9)
+                     :- * Filter (3)
+                     :  +- * ColumnarToRow (2)
+                     :     +- Scan parquet  (1)
+                     +- BroadcastExchange (8)
+                        +- * Project (7)
+                           +- * Filter (6)
+                              +- * ColumnarToRow (5)
+                                 +- Scan parquet  (4)
+
+
+(1) Scan parquet 
+Output [3]: [trainer_id#3, start#4, minutes#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/data/big/history]
+PushedFilters: [IsNotNull(trainer_id)]
+ReadSchema: struct<trainer_id:string,start:timestamp,minutes:bigint>
+
+(2) ColumnarToRow [codegen id : 2]
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+
+(3) Filter [codegen id : 2]
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Condition : isnotnull(trainer_id#3)
+
+(4) Scan parquet 
+Output [2]: [trainer_id#7, name#8]
+Batched: true
+Location: InMemoryFileIndex [file:/data/big/trainers]
+PushedFilters: [IsNotNull(trainer_id)]
+ReadSchema: struct<trainer_id:string,name:string>
+
+(5) ColumnarToRow [codegen id : 1]
+Input [2]: [trainer_id#7, name#8]
+
+(6) Filter [codegen id : 1]
+Input [2]: [trainer_id#7, name#8]
+Condition : isnotnull(trainer_id#7)
+
+(7) Project [codegen id : 1]
+Output [2]: [trainer_id#7, name#8 AS trainer_name#10]
+Input [2]: [trainer_id#7, name#8]
+
+(8) BroadcastExchange
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: HashedRelationBroadcastMode(List(input[0, string, true]),false), [plan_id=183]
+
+(9) BroadcastHashJoin [codegen id : 2]
+Left keys [1]: [trainer_id#3]
+Right keys [1]: [trainer_id#7]
+Join type: Inner
+Join condition: None
+
+(10) Project [codegen id : 2]
+Output [4]: [trainer_id#3, minutes#5L, trainer_name#10, hour(start#4, Some(UTC)) AS _groupingexpression#29]
+Input [5]: [trainer_id#3, start#4, minutes#5L, trainer_id#7, trainer_name#10]
+
+(11) HashAggregate [codegen id : 2]
+Input [4]: [trainer_id#3, minutes#5L, trainer_name#10, _groupingexpression#29]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#29]
+Functions [2]: [partial_count(1), partial_sum(minutes#5L)]
+Aggregate Attributes [2]: [count#24L, sum#25L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#29, count#26L, sum#27L]
+
+(12) Exchange
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#29, count#26L, sum#27L]
+Arguments: hashpartitioning(trainer_id#3, trainer_name#10, _groupingexpression#29, 200), ENSURE_REQUIREMENTS, [plan_id=189]
+
+(13) HashAggregate [codegen id : 3]
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#29, count#26L, sum#27L]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#29]
+Functions [2]: [count(1), sum(minutes#5L)]
+Aggregate Attributes [2]: [count(1)#20L, sum(minutes#5L)#21L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#29 AS hour#12, count(1)#20L AS visits#13L, sum(minutes#5L)#21L AS total_minutes#14L]
+
+(14) Project [codegen id : 3]
+Output [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, (cast(total_minutes#14L as double) / cast(visits#13L as double)) AS avg_minutes#22]
+Input [5]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L]
+
+(15) WriteFiles
+Input [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, avg_minutes#22]
+
+(16) Execute InsertIntoHadoopFsRelationCommand
+Input: []
+Arguments: file:/data/reports/.20261218-013037-12c1ce.staging/rows, false, Parquet, [path=/data/reports/.20261218-013037-12c1ce.staging/rows], ErrorIfExists, [trainer_id, trainer_name, hour, visits, total_minutes, avg_minutes]
+

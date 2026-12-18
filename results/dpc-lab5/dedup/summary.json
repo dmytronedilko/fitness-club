@@ -1,0 +1,65 @@
+{
+  "experiment": "dpc-lab5/dedup",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:56:58+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.4,
+      3.8,
+      4.2
+    ],
+    "other_running_containers": 0
+  },
+  "runs": [
+    {
+      "run": "a",
+      "scenario": "normal",
+      "dedup": "on",
+      "lines_sent": 2401,
+      "distinct_events": 2400,
+      "repeated_deliveries": 0,
+      "counted_in_out": 2400,
+      "windows": 16,
+      "equal_to_reference": true,
+      "micro_batches": 27,
+      "peak_dedup_state_rows": 329,
+      "peak_state_rows_all": 333,
+      "exit_code": 0,
+      "seconds": 124.1
+    },
+    {
+      "run": "b",
+      "scenario": "duplicates",
+      "dedup": "on",
+      "lines_sent": 2742,
+      "distinct_events": 2400,
+      "repeated_deliveries": 341,
+      "counted_in_out": 2400,
+      "windows": 16,
+      "equal_to_reference": true,
+      "micro_batches": 30,
+      "peak_dedup_state_rows": 315,
+      "peak_state_rows_all": 319,
+      "exit_code": 0,
+      "seconds": 157.0
+    },
+    {
+      "run": "c",
+      "scenario": "duplicates",
+      "dedup": "off",
+      "lines_sent": 2742,
+      "distinct_events": 2400,
+      "repeated_deliveries": 341,
+      "counted_in_out": 2741,
+      "windows": 16,
+      "equal_to_reference": false,
+      "micro_batches": 30,
+      "peak_dedup_state_rows": null,
+      "peak_state_rows_all": 4,
+      "exit_code": 0,
+      "seconds": 91.0
+    }
+  ],
+  "passed": true
+}

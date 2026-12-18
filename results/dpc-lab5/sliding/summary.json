@@ -1,0 +1,27 @@
+{
+  "experiment": "dpc-lab5/sliding",
+  "environment": {
+    "measured_at_utc": "2026-12-18T02:23:34+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.7,
+      4.2,
+      4.5
+    ],
+    "other_running_containers": 0
+  },
+  "result": {
+    "distinct_events": 2414,
+    "windows_stream_sliding": 52,
+    "windows_batch_sliding": 52,
+    "windows_tumbling": 16,
+    "equal_to_batch": true,
+    "different": 0,
+    "sum_in_out_sliding": 7242,
+    "three_times_distinct": 7242,
+    "sum_in_out_tumbling": 2414,
+    "exit_code": 0
+  },
+  "passed": true
+}

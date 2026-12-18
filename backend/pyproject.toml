@@ -16,6 +16,7 @@ dependencies = [
     "opentelemetry-instrumentation-psycopg>=0.66b1",
     "argon2-cffi>=25.1",
     "pyjwt[crypto]>=2.10",
+    "duckdb>=2.0.1",
 ]
 
 [dependency-groups]
@@ -47,4 +48,5 @@ pythonpath = ["."]
 markers = [
   "stack: needs the running Compose stack (profile core)",
   "ray: needs the stand with EXECUTION=ray (profile ray); skipped when compute runs locally",
+  "analytics: needs the profiles spark and stream (DPC labs 4 and 5); run after the others by `make verify-stack`",
 ]

@@ -1,0 +1,78 @@
+{
+  "experiment": "dpc-lab4/executor-kill",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:47:21+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.8,
+      3.7,
+      4.6
+    ],
+    "other_running_containers": 0
+  },
+  "params": {
+    "dataset": "big",
+    "join": "shuffle",
+    "aqe": "off"
+  },
+  "trials": [
+    {
+      "delay_s": 0.0,
+      "killed": "no kill",
+      "state": "done",
+      "job_s": 9.13,
+      "equal": true,
+      "executors_started": 2,
+      "executors_lost": 0,
+      "remove_reason": "",
+      "failed_tasks": 0,
+      "stage_attempts_over_1": 0,
+      "app_id": "app-20261218014724-0115",
+      "history_status": 200
+    },
+    {
+      "delay_s": 1.5,
+      "killed": "killed 61026",
+      "state": "done",
+      "job_s": 9.49,
+      "equal": true,
+      "executors_started": 3,
+      "executors_lost": 1,
+      "remove_reason": "Command exited with code 137",
+      "failed_tasks": 0,
+      "stage_attempts_over_1": 0,
+      "app_id": "app-20261218014744-0116",
+      "history_status": 200
+    },
+    {
+      "delay_s": 3.5,
+      "killed": "killed 61564",
+      "state": "done",
+      "job_s": 11.05,
+      "equal": true,
+      "executors_started": 3,
+      "executors_lost": 1,
+      "remove_reason": "Command exited with code 137",
+      "failed_tasks": 2,
+      "stage_attempts_over_1": 0,
+      "app_id": "app-20261218014805-0117",
+      "history_status": 200
+    },
+    {
+      "delay_s": 5.5,
+      "killed": "killed 62079",
+      "state": "done",
+      "job_s": 12.71,
+      "equal": true,
+      "executors_started": 3,
+      "executors_lost": 1,
+      "remove_reason": "Command exited with code 137",
+      "failed_tasks": 6,
+      "stage_attempts_over_1": 3,
+      "app_id": "app-20261218014824-0118",
+      "history_status": 200
+    }
+  ],
+  "passed": true
+}

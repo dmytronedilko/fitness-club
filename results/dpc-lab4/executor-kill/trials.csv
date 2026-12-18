@@ -1,0 +1,5 @@
+delay_s,killed,state,job_s,equal,executors_started,executors_lost,remove_reason,failed_tasks,stage_attempts_over_1,app_id,history_status
+0.0,no kill,done,9.13,True,2,0,,0,0,app-20261218014724-0115,200
+1.5,killed 61026,done,9.49,True,3,1,Command exited with code 137,0,0,app-20261218014744-0116,200
+3.5,killed 61564,done,11.05,True,3,1,Command exited with code 137,2,0,app-20261218014805-0117,200
+5.5,killed 62079,done,12.71,True,3,1,Command exited with code 137,6,3,app-20261218014824-0118,200

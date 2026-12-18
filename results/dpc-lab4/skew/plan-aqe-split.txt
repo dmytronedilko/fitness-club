@@ -1,0 +1,235 @@
+== Physical Plan ==
+AdaptiveSparkPlan (42)
++- == Final Plan ==
+   ResultQueryStage (26), Statistics(sizeInBytes=8.0 EiB)
+   +- Execute InsertIntoHadoopFsRelationCommand (25)
+      +- WriteFiles (24)
+         +- * Project (23)
+            +- * HashAggregate (22)
+               +- AQEShuffleRead (21), coalesced
+                  +- ShuffleQueryStage (20), Statistics(sizeInBytes=212.0 KiB, rowCount=3.02E+3)
+                     +- Exchange (19)
+                        +- * HashAggregate (18)
+                           +- * Project (17)
+                              +- * SortMergeJoin(skew=true) Inner (16)
+                                 :- * Sort (7)
+                                 :  +- AQEShuffleRead (6), coalesced and skewed
+                                 :     +- ShuffleQueryStage (5), Statistics(sizeInBytes=762.9 MiB, rowCount=2.00E+7)
+                                 :        +- Exchange (4)
+                                 :           +- * Filter (3)
+                                 :              +- * ColumnarToRow (2)
+                                 :                 +- Scan parquet  (1)
+                                 +- * Sort (15)
+                                    +- AQEShuffleRead (14), coalesced
+                                       +- ShuffleQueryStage (13), Statistics(sizeInBytes=9.4 KiB, rowCount=200)
+                                          +- Exchange (12)
+                                             +- * Project (11)
+                                                +- * Filter (10)
+                                                   +- * ColumnarToRow (9)
+                                                      +- Scan parquet  (8)
++- == Initial Plan ==
+   Execute InsertIntoHadoopFsRelationCommand (41)
+   +- WriteFiles (40)
+      +- Project (39)
+         +- HashAggregate (38)
+            +- Exchange (37)
+               +- HashAggregate (36)
+                  +- Project (35)
+                     +- SortMergeJoin Inner (34)
+                        :- Sort (29)
+                        :  +- Exchange (28)
+                        :     +- Filter (27)
+                        :        +- Scan parquet  (1)
+                        +- Sort (33)
+                           +- Exchange (32)
+                              +- Project (31)
+                                 +- Filter (30)
+                                    +- Scan parquet  (8)
+
+
+(1) Scan parquet 
+Output [3]: [trainer_id#3, start#4, minutes#5L]
+Batched: true
+Location: InMemoryFileIndex [file:/data/big/history]
+PushedFilters: [IsNotNull(trainer_id)]
+ReadSchema: struct<trainer_id:string,start:timestamp,minutes:bigint>
+
+(2) ColumnarToRow [codegen id : 1]
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+
+(3) Filter [codegen id : 1]
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Condition : isnotnull(trainer_id#3)
+
+(4) Exchange
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: hashpartitioning(trainer_id#3, 200), ENSURE_REQUIREMENTS, [plan_id=147]
+
+(5) ShuffleQueryStage
+Output [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: 0
+
+(6) AQEShuffleRead
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: coalesced and skewed
+
+(7) Sort [codegen id : 3]
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: [trainer_id#3 ASC NULLS FIRST], false, 0
+
+(8) Scan parquet 
+Output [2]: [trainer_id#7, name#8]
+Batched: true
+Location: InMemoryFileIndex [file:/data/big/trainers]
+PushedFilters: [IsNotNull(trainer_id)]
+ReadSchema: struct<trainer_id:string,name:string>
+
+(9) ColumnarToRow [codegen id : 2]
+Input [2]: [trainer_id#7, name#8]
+
+(10) Filter [codegen id : 2]
+Input [2]: [trainer_id#7, name#8]
+Condition : isnotnull(trainer_id#7)
+
+(11) Project [codegen id : 2]
+Output [2]: [trainer_id#7, name#8 AS trainer_name#10]
+Input [2]: [trainer_id#7, name#8]
+
+(12) Exchange
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: hashpartitioning(trainer_id#7, 200), ENSURE_REQUIREMENTS, [plan_id=166]
+
+(13) ShuffleQueryStage
+Output [2]: [trainer_id#7, trainer_name#10]
+Arguments: 1
+
+(14) AQEShuffleRead
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: coalesced
+
+(15) Sort [codegen id : 4]
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: [trainer_id#7 ASC NULLS FIRST], false, 0
+
+(16) SortMergeJoin(skew=true) [codegen id : 5]
+Left keys [1]: [trainer_id#3]
+Right keys [1]: [trainer_id#7]
+Join type: Inner
+Join condition: None
+
+(17) Project [codegen id : 5]
+Output [4]: [trainer_id#3, minutes#5L, trainer_name#10, hour(start#4, Some(UTC)) AS _groupingexpression#28]
+Input [5]: [trainer_id#3, start#4, minutes#5L, trainer_id#7, trainer_name#10]
+
+(18) HashAggregate [codegen id : 5]
+Input [4]: [trainer_id#3, minutes#5L, trainer_name#10, _groupingexpression#28]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#28]
+Functions [2]: [partial_count(1), partial_sum(minutes#5L)]
+Aggregate Attributes [2]: [count#24L, sum#25L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+
+(19) Exchange
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Arguments: hashpartitioning(trainer_id#3, trainer_name#10, _groupingexpression#28, 200), ENSURE_REQUIREMENTS, [plan_id=326]
+
+(20) ShuffleQueryStage
+Output [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Arguments: 2
+
+(21) AQEShuffleRead
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Arguments: coalesced
+
+(22) HashAggregate [codegen id : 6]
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#28]
+Functions [2]: [count(1), sum(minutes#5L)]
+Aggregate Attributes [2]: [count(1)#20L, sum(minutes#5L)#21L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28 AS hour#12, count(1)#20L AS visits#13L, sum(minutes#5L)#21L AS total_minutes#14L]
+
+(23) Project [codegen id : 6]
+Output [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, (cast(total_minutes#14L as double) / cast(visits#13L as double)) AS avg_minutes#22]
+Input [5]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L]
+
+(24) WriteFiles
+Input [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, avg_minutes#22]
+
+(25) Execute InsertIntoHadoopFsRelationCommand
+Input: []
+Arguments: file:/data/reports/.20261218-012237-d7e133.staging/rows, false, Parquet, [path=/data/reports/.20261218-012237-d7e133.staging/rows], ErrorIfExists, [trainer_id, trainer_name, hour, visits, total_minutes, avg_minutes]
+
+(26) ResultQueryStage
+Output: []
+Arguments: 3
+
+(27) Filter
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Condition : isnotnull(trainer_id#3)
+
+(28) Exchange
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: hashpartitioning(trainer_id#3, 200), ENSURE_REQUIREMENTS, [plan_id=103]
+
+(29) Sort
+Input [3]: [trainer_id#3, start#4, minutes#5L]
+Arguments: [trainer_id#3 ASC NULLS FIRST], false, 0
+
+(30) Filter
+Input [2]: [trainer_id#7, name#8]
+Condition : isnotnull(trainer_id#7)
+
+(31) Project
+Output [2]: [trainer_id#7, name#8 AS trainer_name#10]
+Input [2]: [trainer_id#7, name#8]
+
+(32) Exchange
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: hashpartitioning(trainer_id#7, 200), ENSURE_REQUIREMENTS, [plan_id=104]
+
+(33) Sort
+Input [2]: [trainer_id#7, trainer_name#10]
+Arguments: [trainer_id#7 ASC NULLS FIRST], false, 0
+
+(34) SortMergeJoin
+Left keys [1]: [trainer_id#3]
+Right keys [1]: [trainer_id#7]
+Join type: Inner
+Join condition: None
+
+(35) Project
+Output [4]: [trainer_id#3, minutes#5L, trainer_name#10, hour(start#4, Some(UTC)) AS _groupingexpression#28]
+Input [5]: [trainer_id#3, start#4, minutes#5L, trainer_id#7, trainer_name#10]
+
+(36) HashAggregate
+Input [4]: [trainer_id#3, minutes#5L, trainer_name#10, _groupingexpression#28]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#28]
+Functions [2]: [partial_count(1), partial_sum(minutes#5L)]
+Aggregate Attributes [2]: [count#24L, sum#25L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+
+(37) Exchange
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Arguments: hashpartitioning(trainer_id#3, trainer_name#10, _groupingexpression#28, 200), ENSURE_REQUIREMENTS, [plan_id=111]
+
+(38) HashAggregate
+Input [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28, count#26L, sum#27L]
+Keys [3]: [trainer_id#3, trainer_name#10, _groupingexpression#28]
+Functions [2]: [count(1), sum(minutes#5L)]
+Aggregate Attributes [2]: [count(1)#20L, sum(minutes#5L)#21L]
+Results [5]: [trainer_id#3, trainer_name#10, _groupingexpression#28 AS hour#12, count(1)#20L AS visits#13L, sum(minutes#5L)#21L AS total_minutes#14L]
+
+(39) Project
+Output [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, (cast(total_minutes#14L as double) / cast(visits#13L as double)) AS avg_minutes#22]
+Input [5]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L]
+
+(40) WriteFiles
+Input [6]: [trainer_id#3, trainer_name#10, hour#12, visits#13L, total_minutes#14L, avg_minutes#22]
+
+(41) Execute InsertIntoHadoopFsRelationCommand
+Input: []
+Arguments: file:/data/reports/.20261218-012237-d7e133.staging/rows, false, Parquet, [path=/data/reports/.20261218-012237-d7e133.staging/rows], ErrorIfExists, [trainer_id, trainer_name, hour, visits, total_minutes, avg_minutes]
+
+(42) AdaptiveSparkPlan
+Output: []
+Arguments: isFinalPlan=true
+

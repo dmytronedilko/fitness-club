@@ -1,0 +1,106 @@
+{
+  "experiment": "dpc-lab4/skew",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:21:35+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      6.7,
+      6.6,
+      5.2
+    ],
+    "other_running_containers": 0
+  },
+  "repeats": 5,
+  "variants": {
+    "baseline": {
+      "join": "shuffle",
+      "aqe": "off"
+    },
+    "salt": {
+      "join": "shuffle",
+      "aqe": "off",
+      "skew": "salt",
+      "salt_buckets": 16
+    },
+    "aqe": {
+      "join": "shuffle",
+      "aqe": "on",
+      "conf": [
+        "spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes=33554432",
+        "spark.sql.adaptive.advisoryPartitionSizeInBytes=33554432"
+      ]
+    },
+    "aqe-split": {
+      "join": "shuffle",
+      "aqe": "on",
+      "conf": [
+        "spark.sql.adaptive.skewJoin.skewedPartitionThresholdInBytes=33554432",
+        "spark.sql.adaptive.advisoryPartitionSizeInBytes=33554432",
+        "spark.sql.requireAllClusterKeysForDistribution=true"
+      ]
+    },
+    "broadcast": {
+      "join": "auto",
+      "aqe": "off"
+    }
+  },
+  "medians": {
+    "baseline": {
+      "job_s_median": 11.87,
+      "job_s_min": 11.11,
+      "job_s_max": 12.74,
+      "join_max_ms_median": 2413,
+      "join_median_ms_median": 78.0,
+      "join_ratio_records_median": 85.54,
+      "join_max_records_median": 6001838,
+      "join_tasks": 200,
+      "all_equal": true
+    },
+    "salt": {
+      "job_s_median": 16.1,
+      "job_s_min": 13.94,
+      "job_s_max": 17.1,
+      "join_max_ms_median": 761,
+      "join_median_ms_median": 83.5,
+      "join_ratio_records_median": 7.03,
+      "join_max_records_median": 493191,
+      "join_tasks": 200,
+      "all_equal": true
+    },
+    "aqe": {
+      "job_s_median": 11.55,
+      "job_s_min": 10.47,
+      "job_s_max": 12.46,
+      "join_max_ms_median": 4432,
+      "join_median_ms_median": 4208,
+      "join_ratio_records_median": 1.89,
+      "join_max_records_median": 6001838,
+      "join_tasks": 7,
+      "all_equal": true
+    },
+    "aqe-split": {
+      "job_s_median": 10.81,
+      "job_s_min": 9.83,
+      "job_s_max": 11.57,
+      "join_max_ms_median": 4011,
+      "join_median_ms_median": 2617.5,
+      "join_ratio_records_median": 1.12,
+      "join_max_records_median": 3502329,
+      "join_tasks": 8,
+      "all_equal": true
+    },
+    "broadcast": {
+      "job_s_median": 8.22,
+      "job_s_min": 7.38,
+      "job_s_max": 9.58,
+      "join_max_ms_median": null,
+      "join_median_ms_median": null,
+      "join_ratio_records_median": null,
+      "join_max_records_median": null,
+      "join_tasks": null,
+      "all_equal": true
+    }
+  },
+  "passed": true
+}

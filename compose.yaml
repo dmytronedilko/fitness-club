@@ -112,10 +112,12 @@ x-spark: &spark
     EVENTS_TOPIC: entries
     SPARK_AQE: ${SPARK_AQE:-on}
     BROADCAST_THRESHOLD: ${BROADCAST_THRESHOLD:-10m}
-    WATERMARK_MINUTES: ${WATERMARK_MINUTES:-10}
+    WATERMARK_MINUTES: ${WATERMARK_MINUTES:-5}
   volumes:
     - data:/data
     - ./analytics/jobs:/jobs:ro
+    - ./analytics/gen:/spec:ro
+    - ./tools/generator/dpc:/generator:ro
     - ./deploy/spark/spark-defaults.conf:/opt/spark-conf/spark-defaults.conf:ro
   restart: unless-stopped
 

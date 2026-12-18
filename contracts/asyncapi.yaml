@@ -176,7 +176,17 @@ operations:
     action: send
     channel:
       $ref: "#/channels/entries"
-    summary: DPC публікує подію після списання відвідування (етап 8)
+    summary: |
+      Події проходів у тему кладе генератор подій курсу (`tools/dpc_jsonl_to_kafka.py`, ЛР5 DPC). API турнікета
+      (`POST /v1/entries`) у цю тему не публікує: подвійний запис «база + Kafka» без outbox був би незаслужено
+      ненадійним.
+  consumeEntries:
+    action: receive
+    channel:
+      $ref: "#/channels/entries"
+    summary: |
+      Потокова задача Spark (`analytics/jobs/stream.py`): дедуплікація за `event_id`, вікна 15 хвилин за
+      `event_time`, лічильники `in`/`out`, водяний знак; результат — таблиця `panel_window`
 
 components:
   messages:
@@ -513,10 +523,10 @@ components:
         created_at: {type: string, format: date-time}
     EntryEvent:
       type: object
-      required: [event_id, club_id, direction, member_id, at]
+      required: [event_id, club_id, direction, member_id, event_time]
       properties:
         event_id: {type: string, description: Для дедуплікації в потоці}
         club_id: {type: string}
         direction: {type: string, enum: [in, out]}
         member_id: {type: string}
-        at: {type: string, format: date-time, description: Час події; за ним рахуються вікна}
+        event_time: {type: string, format: date-time, description: Час події; за ним рахуються вікна}

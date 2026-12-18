@@ -524,12 +524,260 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /v1/reports/main/refresh:
+    post:
+      tags: [analytics]
+      operationId: refreshReport
+      summary: Запустити пакетний звіт «відвідування за тренерами й годинами» у Spark
+      description: |
+        Запит іде в запускач задач (`spark-runner`); сама задача читає Parquet `history` і довідник
+        `trainers`, робить `join` та `groupBy` і публікує результат атомарно: нова тека + покажчик
+        `current.json`, який замінюється перейменуванням. Поки задача працює, `GET /v1/reports/main`
+        віддає попередній звіт. Тіло необов'язкове; поля вибирають набір даних і спосіб виконання
+        (для дослідів: `join`, `skew`, `partitions`, `aqe`, `publish`, `conf`).
+      x-course: report-refresh
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReportRequest"
+      responses:
+        "202":
+          description: Задачу прийнято
+          headers:
+            Location:
+              schema:
+                type: string
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [job]
+                properties:
+                  job:
+                    $ref: "#/components/schemas/ReportJob"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Немає такого набору даних
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Звіт уже обчислюється
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "422":
+          description: Некоректний параметр
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: Запускач задач недоступний
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/reports/main:
+    get:
+      tags: [analytics]
+      operationId: getReport
+      summary: Стан останньої задачі й опублікований звіт
+      x-course: report
+      responses:
+        "200":
+          description: Задача й рядки опублікованого звіту
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Звіт ще не обчислювався
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/reports/main/reference:
+    get:
+      tags: [analytics]
+      operationId: getReportReference
+      summary: Той самий звіт, обчислений без Spark (DuckDB) з тих самих файлів
+      x-course: report-reference
+      parameters:
+        - {name: dataset, in: query, schema: {type: string, pattern: "^[a-z0-9][a-z0-9_-]{0,40}$"}}
+      responses:
+        "200":
+          description: Еталонні рядки
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [dataset, engine, rows]
+                properties:
+                  dataset: {type: string}
+                  engine: {type: string}
+                  rows:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ReportRow"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Немає такого набору даних
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/panel:
+    get:
+      tags: [analytics]
+      operationId: getPanel
+      summary: Фіналізовані 15-хвилинні вікна, записані потоковою задачею
+      description: |
+        Лише фіналізовані вікна: вікно потрапляє сюди, коли водяний знак (найбільший час події мінус
+        затримка) пройшов його кінець. Останнє вікно скінченного набору подій фіналізує подія з часом
+        не раніше «кінець вікна + затримка» (службова подія `tick` генератора).
+      x-course: panel
+      parameters:
+        - {name: club_id, in: query, schema: {type: string}}
+        - {name: table, in: query, description: Таблиця результату (для дослідів), schema: {type: string, pattern: "^panel_[a-z0-9_]{1,40}$"}}
+      responses:
+        "200":
+          description: Вікна
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Panel"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /v1/panel/batch:
+    get:
+      tags: [analytics]
+      operationId: getPanelBatch
+      summary: Ті самі вікна, обчислені пакетно з тих самих подій теми
+      description: |
+        Читає тему до кінця, відкидає повтори `event_id`, відносить кожну подію у вікно за часом події,
+        лишає вікна, які пройшов водяний знак. Для подій у межах допустимого запізнення збігається зі
+        `GET /v1/panel` за ключами `club_id`, `window_start` і значеннями `in`, `out`.
+      x-course: panel-batch
+      parameters:
+        - {name: club_id, in: query, schema: {type: string}}
+        - {name: topic, in: query, schema: {type: string, pattern: "^[A-Za-z0-9._-]{1,100}$"}}
+        - {name: watermark_minutes, in: query, schema: {type: number, minimum: 0, maximum: 1440}}
+        - {name: window_minutes, in: query, schema: {type: integer, minimum: 1, maximum: 1440}}
+        - {name: slide_minutes, in: query, schema: {type: integer, minimum: 1, maximum: 1440}}
+      responses:
+        "200":
+          description: Вікна
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Panel"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: Немає такої теми
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 components:
   securitySchemes:
     apiToken:
       type: http
       scheme: bearer
   schemas:
+    ReportRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        dataset: {type: string, default: small, description: "Каталог /data/<dataset> з теками history і trainers"}
+        join: {type: string, enum: [auto, broadcast, shuffle], default: auto}
+        skew: {type: string, enum: [none, salt], default: none}
+        salt_buckets: {type: integer, minimum: 2, maximum: 256, default: 16}
+        partitions: {type: integer, minimum: 1, maximum: 2000}
+        aqe: {type: string, enum: ["on", "off"], default: "on"}
+        publish: {type: string, enum: [atomic, in-place], default: atomic, description: "in-place — лише для досліду Д4.3"}
+        pause_s: {type: number, minimum: 0, maximum: 60, default: 0}
+        conf:
+          type: array
+          maxItems: 10
+          items: {type: string, pattern: "^spark\\.[A-Za-z0-9_.]+=[A-Za-z0-9_.\\-]+$"}
+    ReportJob:
+      type: object
+      required: [state]
+      properties:
+        run: {type: string}
+        state: {type: string, enum: [none, running, done, failed, unknown]}
+        exit_code: {type: [integer, "null"]}
+        seconds: {type: number}
+        started: {type: number}
+        detail: {type: string}
+    ReportRow:
+      type: object
+      description: Ключ — (`trainer_id`, `hour`); `visits` і `total_minutes` цілі, `avg_minutes` = `total_minutes` / `visits`
+      required: [trainer_id, trainer_name, hour, visits, total_minutes, avg_minutes]
+      properties:
+        trainer_id: {type: string}
+        trainer_name: {type: string}
+        hour: {type: integer, minimum: 0, maximum: 23}
+        visits: {type: integer}
+        total_minutes: {type: integer}
+        avg_minutes: {type: number}
+    Report:
+      type: object
+      required: [job, report, rows]
+      properties:
+        job:
+          $ref: "#/components/schemas/ReportJob"
+        report:
+          type: [object, "null"]
+          description: Опублікований звіт; `null`, поки жодного не опубліковано
+          properties:
+            run: {type: string}
+            published_at: {type: number}
+            dataset: {type: string}
+            app_id: {type: string}
+            seconds: {type: number}
+            args: {type: object}
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportRow"
+    PanelWindow:
+      type: object
+      description: Ключ — (`club_id`, `window_start`); вікно `[window_start, window_end)`; `batch_id` і `written_at` — службові
+      required: [club_id, window_start, window_end, in, out]
+      properties:
+        club_id: {type: string}
+        window_start: {type: string, format: date-time}
+        window_end: {type: string, format: date-time}
+        in: {type: integer, minimum: 0}
+        out: {type: integer, minimum: 0}
+        batch_id: {type: integer}
+        written_at: {type: string, format: date-time}
+    Panel:
+      type: object
+      required: [windows]
+      properties:
+        source: {type: string, enum: [stream, batch]}
+        topic: {type: string}
+        watermark: {type: [string, "null"], format: date-time}
+        events: {type: integer}
+        windows:
+          type: array
+          items:
+            $ref: "#/components/schemas/PanelWindow"
     Problem:
       type: object
       required: [type, title, status]

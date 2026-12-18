@@ -1,0 +1,4 @@
+run,scenario,dedup,lines_sent,distinct_events,repeated_deliveries,counted_in_out,windows,equal_to_reference,micro_batches,peak_dedup_state_rows,peak_state_rows_all,exit_code,seconds
+a,normal,on,2401,2400,0,2400,16,True,27,329,333,0,124.1
+b,duplicates,on,2742,2400,341,2400,16,True,30,315,319,0,157.0
+c,duplicates,off,2742,2400,341,2741,16,False,30,,4,0,91.0

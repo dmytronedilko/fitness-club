@@ -1,0 +1,4 @@
+run,delay_min,dedup,distinct_events,counted,dropped,dropped_share_pct,spark_dropped_by_watermark,replay_dropped,behind_current_watermark_but_counted,windows,latency_median_min,latency_max_min,micro_batches,exit_code
+wm_1,1,on,2400,2121,279,11.62,222,279,134,16,5.23,30.0,41,0
+wm_8,8,on,2400,2400,0,0.0,0,0,27,16,11.24,30.0,40,0
+wm_1_nodedup,1,off,2400,2355,45,1.88,9,45,44,16,5.23,30.0,21,0

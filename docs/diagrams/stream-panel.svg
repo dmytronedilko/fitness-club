@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 480" width="900" height="480" font-family="PT Serif, serif" font-size="15">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#777"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+<rect x="20" y="24" width="170" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="105" y="50" text-anchor="middle" font-weight="bold">generate_events.py</text>
+<text x="105" y="70" text-anchor="middle" font-size="12" fill="#444">сценарії, tick-подія</text>
+
+<rect x="235" y="24" width="170" height="70" rx="10" fill="#eaf2fd" stroke="#333"/>
+<text x="320" y="50" text-anchor="middle" font-weight="bold">Kafka: entries</text>
+<text x="320" y="70" text-anchor="middle" font-size="12" fill="#444">ключ = club_id</text>
+<path d="M190 59 L235 59" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="20" y="150" width="860" height="170" rx="12" fill="#fafbfc" stroke="#777" stroke-dasharray="5 4"/>
+<text x="36" y="172" font-size="13" fill="#555">analytics/jobs/stream.py — Structured Streaming, один драйвер, чекпойнт у /data/checkpoints</text>
+
+<rect x="36" y="190" width="150" height="110" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="111" y="214" text-anchor="middle" font-weight="bold">розбір</text>
+<text x="111" y="234" text-anchor="middle" font-size="12" fill="#444">from_json,</text>
+<text x="111" y="250" text-anchor="middle" font-size="12" fill="#444">try_to_timestamp,</text>
+<text x="111" y="266" text-anchor="middle" font-size="12" fill="#444">час події — з тіла,</text>
+<text x="111" y="282" text-anchor="middle" font-size="12" fill="#444">не з Kafka</text>
+
+<rect x="215" y="190" width="170" height="110" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="300" y="214" text-anchor="middle" font-weight="bold">водяний знак</text>
+<text x="300" y="234" text-anchor="middle" font-size="12" fill="#444">max(event_time) −</text>
+<text x="300" y="250" text-anchor="middle" font-size="12" fill="#444">WATERMARK_MINUTES</text>
+<text x="300" y="270" text-anchor="middle" font-size="12" fill="#444">dropDuplicatesWithin-</text>
+<text x="300" y="286" text-anchor="middle" font-size="12" fill="#444">Watermark(event_id)</text>
+
+<rect x="415" y="190" width="200" height="110" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="515" y="214" text-anchor="middle" font-weight="bold">вікно 15 хв за club_id</text>
+<text x="515" y="234" text-anchor="middle" font-size="12" fill="#444">лічильники in і out окремо</text>
+<text x="515" y="254" text-anchor="middle" font-size="12" fill="#444">режим append: вікно виходить,</text>
+<text x="515" y="270" text-anchor="middle" font-size="12" fill="#444">коли знак пройшов його кінець;</text>
+<text x="515" y="286" text-anchor="middle" font-size="12" fill="#444">фільтр in+out &gt; 0 — після</text>
+
+<rect x="645" y="190" width="220" height="110" rx="10" fill="#fff7e0" stroke="#333"/>
+<text x="755" y="214" text-anchor="middle" font-weight="bold">foreachBatch → PostgreSQL</text>
+<text x="755" y="234" text-anchor="middle" font-size="12" fill="#444">INSERT … ON CONFLICT</text>
+<text x="755" y="250" text-anchor="middle" font-size="12" fill="#444">(club_id, window_start)</text>
+<text x="755" y="270" text-anchor="middle" font-size="12" fill="#444">DO UPDATE; panel_batch_log:</text>
+<text x="755" y="286" text-anchor="middle" font-size="12" fill="#444">спроби доставки пакета</text>
+
+<path d="M186 245 L215 245" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M385 245 L415 245" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M615 245 L645 245" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M320 94 L320 120 L111 120 L111 190" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="645" y="360" width="220" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="755" y="386" text-anchor="middle" font-weight="bold">GET /v1/panel</text>
+<text x="755" y="406" text-anchor="middle" font-size="12" fill="#444">лише фіналізовані вікна</text>
+<path d="M755 300 L755 360" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="235" y="360" width="330" height="70" rx="10" fill="#ffffff" stroke="#777" stroke-dasharray="5 4"/>
+<text x="400" y="386" text-anchor="middle" font-weight="bold" fill="#555">GET /v1/panel/batch (О5.5)</text>
+<text x="400" y="406" text-anchor="middle" font-size="12" fill="#666">читає ту саму тему цілком і рахує без Spark</text>
+<path d="M320 94 L215 94 L215 395 L235 395" fill="none" stroke="#777" stroke-dasharray="5 4" marker-end="url(#g)"/>
+<path d="M565 395 L645 395" fill="none" stroke="#777" stroke-dasharray="5 4"/>
+<text x="605" y="388" text-anchor="middle" font-size="12" fill="#555">збігаються</text>
+
+<rect x="20" y="360" width="170" height="70" rx="10" fill="#ffffff" stroke="#777" stroke-dasharray="5 4"/>
+<text x="105" y="386" text-anchor="middle" font-size="12" fill="#555">tick-подія пізніше за всі</text>
+<text x="105" y="403" text-anchor="middle" font-size="12" fill="#555">просуває знак і фіналізує</text>
+<text x="105" y="420" text-anchor="middle" font-size="12" fill="#555">останнє вікно (О5.2)</text>
+</svg>

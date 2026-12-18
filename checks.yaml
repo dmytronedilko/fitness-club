@@ -29,7 +29,7 @@ web:
 dpc:
   openapi: contracts/dpc.openapi.yaml
   base: http://localhost:8000
-  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, О3.2, Д3.1, Д3.2, Д3.3, Д3.4]
+  items: [О1.5, Д1.1, Д1.2, Д1.3, Д1.4, О2.2, Д2.1, Д2.2, Д2.3, Д2.4, Д2.5, Д2.6, О3.2, Д3.1, Д3.2, Д3.3, Д3.4, О4.1, О4.2, О4.3, О4.4, О4.5, Д4.1, Д4.2, Д4.3, Д4.4, О5.1, О5.2, О5.3, О5.4, О5.5, Д5.1, Д5.2]
   resource:
     path: /v1/club-load/club-center
     ok_field: invariant_ok
@@ -48,6 +48,17 @@ dpc:
       async: true
   histogram:
     field: histogram
+  # Lab 4: the report is started by POST and read by GET; the job state tells when it is ready, rows are compared by keys
+  reports:
+    wait_field: job.state
+    field: rows
+    keys: [trainer_id, hour]
+    tolerance: 1.0e-9
+  # Lab 5: finalized 15-minute windows of the stream and the batch panel of the same topic
+  panel:
+    field: windows
+    keys: [club_id, window_start]
+    ignore_fields: [batch_id, written_at]
   services:
     api: compute
     spark-worker-1: spark-worker-1

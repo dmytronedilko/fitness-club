@@ -1,0 +1,82 @@
+{
+  "experiment": "dpc-lab5/recovery",
+  "environment": {
+    "measured_at_utc": "2026-12-18T02:34:31+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.7,
+      3.6,
+      3.9
+    ],
+    "other_running_containers": 0
+  },
+  "micro_batch_events": 100,
+  "first_batch_with_windows": 5,
+  "runs": [
+    {
+      "run": "A no failure",
+      "exit_code": 0,
+      "crash_batch": null,
+      "rows": 16,
+      "duplicated_keys": 0,
+      "equal_to_a": true,
+      "max_attempts": 1
+    },
+    {
+      "run": "B crash after batch 5, upsert sink",
+      "exit_code": 137,
+      "crash_batch": 5,
+      "rows_after_crash": 2,
+      "rows": 16,
+      "duplicated_keys": 0,
+      "equal_to_a": true,
+      "total_counted": 2414,
+      "total_reference": 2414,
+      "attempts_of_crash_batch": 2,
+      "max_attempts": 2,
+      "restart_exit_code": 0,
+      "checkpoint_dirs": [
+        "commits",
+        "metadata",
+        "offsets",
+        "sources",
+        "state"
+      ]
+    },
+    {
+      "run": "C crash after batch 5, naive sink",
+      "exit_code": 137,
+      "crash_batch": 5,
+      "rows_after_crash": 2,
+      "rows": 18,
+      "duplicated_keys": 2,
+      "equal_to_a": false,
+      "total_counted": 2729,
+      "total_reference": 2414,
+      "attempts_of_crash_batch": 2,
+      "max_attempts": 2,
+      "restart_exit_code": 0,
+      "checkpoint_dirs": [
+        "commits",
+        "metadata",
+        "offsets",
+        "sources",
+        "state"
+      ]
+    },
+    {
+      "run": "D kill -9 of the driver, restart, upsert sink",
+      "exit_code": 137,
+      "crash_batch": null,
+      "rows": 16,
+      "duplicated_keys": 0,
+      "equal_to_a": true,
+      "events_read_before_kill": 700,
+      "batches_logged_before_kill": 11,
+      "max_attempts": 1,
+      "restart_exit_code": 0
+    }
+  ],
+  "passed": true
+}

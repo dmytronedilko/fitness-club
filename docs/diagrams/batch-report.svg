@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 470" width="900" height="470" font-family="PT Serif, serif" font-size="15">
+<defs>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#333"/></marker>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#777"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+
+<rect x="20" y="24" width="170" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="105" y="50" text-anchor="middle" font-weight="bold">/admin (браузер)</text>
+<text x="105" y="70" text-anchor="middle" font-size="12" fill="#444">кнопка «Оновити звіт»</text>
+
+<rect x="235" y="24" width="190" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="330" y="50" text-anchor="middle" font-weight="bold">Next /api/ops/reports</text>
+<text x="330" y="70" text-anchor="middle" font-size="12" fill="#444">роль персоналу, Bearer-токен</text>
+
+<rect x="470" y="24" width="190" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="565" y="50" text-anchor="middle" font-weight="bold">DPC API (compute)</text>
+<text x="565" y="70" text-anchor="middle" font-size="12" fill="#444">POST /v1/reports/main/refresh</text>
+
+<rect x="705" y="24" width="175" height="70" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="792" y="50" text-anchor="middle" font-weight="bold">spark-runner</text>
+<text x="792" y="70" text-anchor="middle" font-size="12" fill="#444">spark-submit, клієнтський режим</text>
+
+<path d="M190 59 L235 59" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M425 59 L470 59" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M660 59 L705 59" fill="none" stroke="#333" marker-end="url(#a)"/>
+<text x="682" y="48" text-anchor="middle" font-size="11" fill="#444">202</text>
+
+<rect x="560" y="170" width="150" height="70" rx="10" fill="#eaf2fd" stroke="#333"/>
+<text x="635" y="196" text-anchor="middle" font-weight="bold">spark-master</text>
+<text x="635" y="216" text-anchor="middle" font-size="12" fill="#444">драйвер + планувальник</text>
+<rect x="745" y="150" width="135" height="50" rx="10" fill="#eaf2fd" stroke="#333"/>
+<text x="812" y="180" text-anchor="middle" font-weight="bold">worker-1 (2 ядра)</text>
+<rect x="745" y="215" width="135" height="50" rx="10" fill="#eaf2fd" stroke="#333"/>
+<text x="812" y="245" text-anchor="middle" font-weight="bold">worker-2 (2 ядра)</text>
+<path d="M792 94 L792 125 L635 125 L635 170" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M710 195 L745 175" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M710 215 L745 240" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="20" y="170" width="190" height="86" rx="10" fill="#fff7e0" stroke="#333"/>
+<text x="115" y="194" text-anchor="middle" font-weight="bold">Parquet: history</text>
+<text x="115" y="213" text-anchor="middle" font-size="12" fill="#444">visit_id, club_id, member_id,</text>
+<text x="115" y="230" text-anchor="middle" font-size="12" fill="#444">trainer_id, start, minutes</text>
+<text x="115" y="247" text-anchor="middle" font-size="12" fill="#444">≥ 10⁵ рядків, 30 % у t-star</text>
+
+<rect x="235" y="170" width="190" height="86" rx="10" fill="#fff7e0" stroke="#333"/>
+<text x="330" y="194" text-anchor="middle" font-weight="bold">Parquet: trainers</text>
+<text x="330" y="213" text-anchor="middle" font-size="12" fill="#444">довідник, 200 рядків</text>
+<text x="330" y="230" text-anchor="middle" font-size="12" fill="#444">(малий бік з'єднання)</text>
+
+<path d="M210 213 L300 330" fill="none" stroke="#333" marker-end="url(#a)"/>
+<path d="M330 256 L330 330" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="215" y="330" width="330" height="62" rx="10" fill="#f3f5f8" stroke="#333"/>
+<text x="380" y="355" text-anchor="middle" font-weight="bold">join(trainers) → groupBy(trainer_id, hour(start))</text>
+<text x="380" y="376" text-anchor="middle" font-size="12" fill="#444">visits, total_minutes — цілі; avg_minutes = total / visits</text>
+
+<path d="M635 240 L635 285 L545 345" fill="none" stroke="#777" stroke-dasharray="5 4" marker-end="url(#g)"/>
+<text x="700" y="300" text-anchor="middle" font-size="11" fill="#555">виконавці читають і перемішують</text>
+
+<rect x="610" y="330" width="270" height="110" rx="10" fill="#fff7e0" stroke="#333"/>
+<text x="745" y="354" text-anchor="middle" font-weight="bold">атомарна публікація</text>
+<text x="745" y="375" text-anchor="middle" font-size="12" fill="#444">1. запис у каталог .staging-&lt;run&gt;</text>
+<text x="745" y="392" text-anchor="middle" font-size="12" fill="#444">2. rename у reports/&lt;run&gt;</text>
+<text x="745" y="409" text-anchor="middle" font-size="12" fill="#444">3. current.json: os.replace(тимчасовий)</text>
+<text x="745" y="426" text-anchor="middle" font-size="12" fill="#444">читач бачить старий звіт або новий</text>
+<path d="M545 361 L610 361" fill="none" stroke="#333" marker-end="url(#a)"/>
+
+<rect x="20" y="410" width="360" height="40" rx="10" fill="#ffffff" stroke="#777" stroke-dasharray="5 4"/>
+<text x="200" y="435" text-anchor="middle" font-size="13" fill="#444">еталон: DuckDB читає ті самі Parquet у процесі API (О4.3)</text>
+</svg>

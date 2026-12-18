@@ -1,0 +1,89 @@
+{
+  "experiment": "dpc-lab4/partitions",
+  "title": "shuffle partitions",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:34:10+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      5.0,
+      5.8,
+      5.6
+    ],
+    "other_running_containers": 0
+  },
+  "repeats": 3,
+  "variants": {
+    "p4": {
+      "join": "shuffle",
+      "aqe": "off",
+      "partitions": 4
+    },
+    "p16": {
+      "join": "shuffle",
+      "aqe": "off",
+      "partitions": 16
+    },
+    "p200": {
+      "join": "shuffle",
+      "aqe": "off",
+      "partitions": 200
+    },
+    "p1000": {
+      "join": "shuffle",
+      "aqe": "off",
+      "partitions": 1000
+    }
+  },
+  "medians": {
+    "p4": {
+      "job_s_median": 11.2,
+      "job_s_min": 10.43,
+      "job_s_max": 11.29,
+      "exchanges": 2,
+      "join": "SortMergeJoin",
+      "tasks": 19,
+      "shuffle_read_mb": 219.9,
+      "join_tasks": 4,
+      "join_max_ms_median": 6402,
+      "all_equal": true
+    },
+    "p16": {
+      "job_s_median": 10.3,
+      "job_s_min": 10.2,
+      "job_s_max": 10.35,
+      "exchanges": 2,
+      "join": "SortMergeJoin",
+      "tasks": 31,
+      "shuffle_read_mb": 205.0,
+      "join_tasks": 16,
+      "join_max_ms_median": 3934,
+      "all_equal": true
+    },
+    "p200": {
+      "job_s_median": 11.61,
+      "job_s_min": 10.21,
+      "job_s_max": 11.85,
+      "exchanges": 2,
+      "join": "SortMergeJoin",
+      "tasks": 215,
+      "shuffle_read_mb": 175.5,
+      "join_tasks": 200,
+      "join_max_ms_median": 2300,
+      "all_equal": true
+    },
+    "p1000": {
+      "job_s_median": 18.22,
+      "job_s_min": 17.54,
+      "job_s_max": 19.32,
+      "exchanges": 2,
+      "join": "SortMergeJoin",
+      "tasks": 1017,
+      "shuffle_read_mb": 163.9,
+      "join_tasks": 1000,
+      "join_max_ms_median": 1852,
+      "all_equal": true
+    }
+  },
+  "passed": true
+}

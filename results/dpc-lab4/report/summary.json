@@ -1,0 +1,66 @@
+{
+  "experiment": "dpc-lab4/report",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:04:51+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.6,
+      2.8,
+      2.4
+    ],
+    "other_running_containers": 0
+  },
+  "tolerance": 1e-09,
+  "keys": [
+    "trainer_id",
+    "hour"
+  ],
+  "results": [
+    {
+      "dataset": "small",
+      "history_rows": 120000,
+      "run": "20261218-010452-96595a",
+      "wall_s": 8.54,
+      "job_s": 3.84,
+      "app_id": "app-20261218010454-0008",
+      "rows": 3000,
+      "state": "done",
+      "reference_engine": "duckdb 2.0.1",
+      "rows_report": 3000,
+      "rows_reference": 3000,
+      "missing": 0,
+      "extra": 0,
+      "different": 0,
+      "equal": true,
+      "total_visits_report": 120000,
+      "total_visits_reference": 120000,
+      "equal_after_shuffle": true,
+      "mean_of_means_gap_minutes": 1.5459,
+      "total_visits_equals_history_rows": true
+    },
+    {
+      "dataset": "big",
+      "history_rows": 20000000,
+      "run": "20261218-010501-500b00",
+      "wall_s": 8.23,
+      "job_s": 4.73,
+      "app_id": "app-20261218010503-0009",
+      "rows": 3000,
+      "state": "done",
+      "reference_engine": "duckdb 2.0.1",
+      "rows_report": 3000,
+      "rows_reference": 3000,
+      "missing": 0,
+      "extra": 0,
+      "different": 0,
+      "equal": true,
+      "total_visits_report": 20000000,
+      "total_visits_reference": 20000000,
+      "equal_after_shuffle": true,
+      "mean_of_means_gap_minutes": 0.0812,
+      "total_visits_equals_history_rows": true
+    }
+  ],
+  "passed": true
+}

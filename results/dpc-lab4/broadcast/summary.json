@@ -1,0 +1,53 @@
+{
+  "experiment": "dpc-lab4/broadcast",
+  "title": "broadcast vs shuffle join",
+  "environment": {
+    "measured_at_utc": "2026-12-18T01:30:36+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      5.2,
+      6.3,
+      5.7
+    ],
+    "other_running_containers": 0
+  },
+  "repeats": 5,
+  "variants": {
+    "broadcast": {
+      "join": "broadcast",
+      "aqe": "off"
+    },
+    "shuffle": {
+      "join": "shuffle",
+      "aqe": "off"
+    }
+  },
+  "medians": {
+    "broadcast": {
+      "job_s_median": 7.61,
+      "job_s_min": 7.16,
+      "job_s_max": 8.75,
+      "exchanges": 1,
+      "join": "BroadcastHashJoin",
+      "tasks": 218,
+      "shuffle_read_mb": 0.6,
+      "join_tasks": null,
+      "join_max_ms_median": 0,
+      "all_equal": true
+    },
+    "shuffle": {
+      "job_s_median": 11.61,
+      "job_s_min": 11.06,
+      "job_s_max": 12.26,
+      "exchanges": 2,
+      "join": "SortMergeJoin",
+      "tasks": 215,
+      "shuffle_read_mb": 175.5,
+      "join_tasks": 200,
+      "join_max_ms_median": 2287,
+      "all_equal": true
+    }
+  },
+  "passed": true
+}

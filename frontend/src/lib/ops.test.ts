@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "./client.ts";
-import { createOps, describe, type Entry } from "./ops.ts";
+import { createOps, describe, trainerTotals, type Entry, type Report, type ReportRow } from "./ops.ts";
 
 const entry = (state: Entry["state"], reason: string | null = null): Entry => ({
   id: "e1",
@@ -84,4 +84,46 @@ test("the forecast routes go through the handlers of this application", async ()
   );
   assert.deepEqual(JSON.parse(calls[0].body!), { a: 0, b: 16 });
   assert.deepEqual(JSON.parse(calls[2].body!), { horizon_days: 30 });
+});
+
+const row = (trainer_id: string, hour: number, visits: number, total_minutes: number): ReportRow => ({
+  trainer_id,
+  trainer_name: `Тренер ${trainer_id}`,
+  hour,
+  visits,
+  total_minutes,
+  avg_minutes: total_minutes / visits,
+});
+
+test("totals per trainer add visits and minutes, they do not average averages", () => {
+  const totals = trainerTotals([row("t1", 8, 1, 90), row("t1", 9, 3, 90), row("t2", 8, 10, 600)]);
+  assert.deepEqual(
+    totals.map((t) => [t.trainer_id, t.visits, t.hours]),
+    [
+      ["t2", 10, 10],
+      ["t1", 4, 3],
+    ],
+  );
+});
+
+test("a report job is followed until it is done and the previous report stays readable meanwhile", async () => {
+  const report = (state: string, run = "r2"): Report => ({
+    job: { run, state: state as Report["job"]["state"] },
+    report: { run: "r1" },
+    rows: [],
+  });
+  const answers = [json({ job: { run: "r2", state: "running" } }, 202), json(report("running")), json(report("done"))];
+  const paths: string[] = [];
+  const ops = createOps(
+    async (input, init) => {
+      paths.push(`${init?.method ?? "GET"} ${String(input)}`);
+      return answers.shift()!;
+    },
+    async () => {},
+  );
+  const seen: string[] = [];
+  const last = await ops.refreshReport((r) => seen.push(`${r.job.state}:${r.report?.run}`));
+  assert.equal(last.job.state, "done");
+  assert.deepEqual(seen, ["running:r1", "done:r1"]);
+  assert.deepEqual(paths, ["POST /api/ops/reports/refresh", "GET /api/ops/reports", "GET /api/ops/reports"]);
 });

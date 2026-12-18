@@ -1,0 +1,5 @@
+run,exit_code,crash_batch,rows,duplicated_keys,equal_to_a,max_attempts,rows_after_crash,total_counted,total_reference,attempts_of_crash_batch,restart_exit_code,events_read_before_kill,batches_logged_before_kill
+A no failure,0,,16,0,True,1,,,,,,,
+"B crash after batch 5, upsert sink",137,5,16,0,True,2,2,2414,2414,2,0,,
+"C crash after batch 5, naive sink",137,5,18,2,False,2,2,2729,2414,2,0,,
+"D kill -9 of the driver, restart, upsert sink",137,,16,0,True,1,,,,,0,700,11

@@ -1,0 +1,76 @@
+{
+  "experiment": "dpc-lab5/watermark",
+  "environment": {
+    "measured_at_utc": "2026-12-18T02:20:39+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      2.0,
+      3.5,
+      4.4
+    ],
+    "other_running_containers": 0
+  },
+  "micro_batch_events": 50,
+  "late_scenario": {
+    "late_share": 0.2,
+    "late_minutes": [
+      1,
+      10
+    ]
+  },
+  "runs": [
+    {
+      "run": "wm_1",
+      "delay_min": 1,
+      "dedup": "on",
+      "distinct_events": 2400,
+      "counted": 2121,
+      "dropped": 279,
+      "dropped_share_pct": 11.62,
+      "spark_dropped_by_watermark": 222,
+      "replay_dropped": 279,
+      "behind_current_watermark_but_counted": 134,
+      "windows": 16,
+      "latency_median_min": 5.23,
+      "latency_max_min": 30.0,
+      "micro_batches": 41,
+      "exit_code": 0
+    },
+    {
+      "run": "wm_8",
+      "delay_min": 8,
+      "dedup": "on",
+      "distinct_events": 2400,
+      "counted": 2400,
+      "dropped": 0,
+      "dropped_share_pct": 0.0,
+      "spark_dropped_by_watermark": 0,
+      "replay_dropped": 0,
+      "behind_current_watermark_but_counted": 27,
+      "windows": 16,
+      "latency_median_min": 11.24,
+      "latency_max_min": 30.0,
+      "micro_batches": 40,
+      "exit_code": 0
+    },
+    {
+      "run": "wm_1_nodedup",
+      "delay_min": 1,
+      "dedup": "off",
+      "distinct_events": 2400,
+      "counted": 2355,
+      "dropped": 45,
+      "dropped_share_pct": 1.88,
+      "spark_dropped_by_watermark": 9,
+      "replay_dropped": 45,
+      "behind_current_watermark_but_counted": 44,
+      "windows": 16,
+      "latency_median_min": 5.23,
+      "latency_max_min": 30.0,
+      "micro_batches": 21,
+      "exit_code": 0
+    }
+  ],
+  "passed": true
+}

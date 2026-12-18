@@ -1,0 +1,7 @@
+stage,member,entered,seconds,closed_by
+second tick,m1,08:00,3000,out
+second tick,m1,10:00,1200,out
+second tick,m2,08:10,,timeout
+second tick,m3,08:20,2700,out
+second tick,m4,08:30,1800,out
+second tick,m6,08:45,600,out

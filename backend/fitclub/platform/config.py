@@ -52,6 +52,14 @@ API_TOKEN = os.environ.get("API_TOKEN", "dev-token")
 RAY_ADDRESS = os.environ.get("RAY_ADDRESS", "ray://localhost:10001")
 RUNNER_URL = os.environ.get("RUNNER_URL", "http://localhost:8000")
 ETCD_URL = os.environ.get("ETCD_URL", "http://localhost:2379")
+
+# Analytics (DPC labs 4 and 5): data sets and published reports live in the shared volume.
+DATA_DIR = os.environ.get("DATA_DIR", "/data")
+REPORTS_DIR = os.environ.get("REPORTS_DIR", "/data/reports")
+PANEL_TABLE = os.environ.get("PANEL_TABLE", "panel_window")
+PANEL_TOPIC = os.environ.get("PANEL_TOPIC", os.environ.get("EVENTS_TOPIC", "entries"))
+WATERMARK_MINUTES = _float("WATERMARK_MINUTES", 5.0)
+WINDOW_MINUTES = _int("WINDOW_MINUTES", 15)
 LEASE_TTL_S = _int("LEASE_TTL_S", 5)
 
 OTEL_ENABLED = os.environ.get("OTEL_ENABLED", "off") == "on"

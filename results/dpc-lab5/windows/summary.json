@@ -1,0 +1,43 @@
+{
+  "experiment": "dpc-lab5/windows",
+  "environment": {
+    "measured_at_utc": "2026-12-18T02:05:04+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      4.2,
+      4.5,
+      4.4
+    ],
+    "other_running_containers": 0
+  },
+  "steps": [
+    {
+      "step": "6 events, then the tick",
+      "panel_before_tick": 2,
+      "windows_before_tick": [
+        "g1 08:00 in=1 out=1",
+        "g2 08:00 in=1 out=0"
+      ],
+      "panel_after_tick": 4,
+      "equals_expected_after_tick": true,
+      "only_first_two_before": true,
+      "rows_in_database": 4
+    },
+    {
+      "step": "shuffled order, delay 30 min",
+      "order": [
+        "control-2",
+        "control-1",
+        "control-4",
+        "control-6",
+        "control-3",
+        "control-5"
+      ],
+      "panel": 4,
+      "equals_expected": true,
+      "exit_code": 0
+    }
+  ],
+  "passed": true
+}

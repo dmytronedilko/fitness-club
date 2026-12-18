@@ -1,0 +1,49 @@
+{
+  "experiment": "dpc-lab5/panel-batch",
+  "environment": {
+    "measured_at_utc": "2026-12-18T02:22:33+00:00",
+    "host": "Darwin arm64, 10 logical CPUs",
+    "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
+    "host_load_average": [
+      3.2,
+      3.7,
+      4.4
+    ],
+    "other_running_containers": 0
+  },
+  "runs": [
+    {
+      "scenario": "mixed",
+      "delay_min": 5,
+      "distinct_events": 2414,
+      "windows_stream": 16,
+      "windows_batch": 16,
+      "different_windows": 0,
+      "only_stream": 0,
+      "only_batch": 0,
+      "equal": true,
+      "counted_stream": 2414,
+      "counted_batch": 2414,
+      "dropped_by_stream": 0,
+      "exit_code": 0,
+      "batch_watermark": "2026-11-02T09:25:00.000Z"
+    },
+    {
+      "scenario": "late",
+      "delay_min": 1,
+      "distinct_events": 2400,
+      "windows_stream": 16,
+      "windows_batch": 16,
+      "different_windows": 16,
+      "only_stream": 0,
+      "only_batch": 0,
+      "equal": false,
+      "counted_stream": 2121,
+      "counted_batch": 2400,
+      "dropped_by_stream": 279,
+      "exit_code": 0,
+      "batch_watermark": "2026-11-02T09:29:00.000Z"
+    }
+  ],
+  "passed": true
+}

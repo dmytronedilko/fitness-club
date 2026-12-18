@@ -1,0 +1,3 @@
+mode,responses,old_run_seen,new_run_seen,torn,torn_no_report,torn_wrong_rows,went_back_to_old,final_equal
+atomic,830,694,136,0,0,0,0,True
+in-place,925,701,189,35,35,0,0,True
