@@ -59,6 +59,8 @@ verify-stack:
 	$(COMPOSE) --profile ray stop
 	$(COMPOSE) --profile core --profile spark --profile stream up -d --build
 	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
+	@# the stream job reads only events that arrive after its first batch: wait until the query is up and idle
+	@until $(COMPOSE) --profile stream logs stream 2>&1 | grep -q "has been idle"; do sleep 2; done
 	cd backend && uv run --frozen pytest -v -m analytics
 	@# DPC lab 6 and the seat contract: the allocator (profile coord) decides, Web only applies; Spark is stopped first
 	$(COMPOSE) --profile spark --profile stream stop

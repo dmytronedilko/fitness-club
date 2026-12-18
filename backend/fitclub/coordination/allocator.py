@@ -92,12 +92,35 @@ class Allocator:
         try:
             topic = outbox.SEAT_EVENTS
             await consumer._client.add_topic(topic)  # noqa: SLF001 - a consumer without subscription knows no topics
-            await consumer._client.force_metadata_update()  # noqa: SLF001
-            partitions = [TopicPartition(topic, n) for n in sorted(consumer.partitions_for_topic(topic) or ())]
+            numbers: set[int] = set()
+            for _ in range(50):  # the metadata may arrive late; an empty answer would mean "read nothing, silently"
+                await consumer._client.force_metadata_update()  # noqa: SLF001
+                numbers = consumer.partitions_for_topic(topic) or set()
+                if numbers:
+                    break
+                await asyncio.sleep(0.2)
+            if not numbers:
+                raise RuntimeError(f"no partitions known for {topic}")
+            partitions = [TopicPartition(topic, n) for n in sorted(numbers)]
             consumer.assign(partitions)
             async with db.connection() as conn:
                 saved = await resource.progress(conn)
+            ends = await consumer.end_offsets(partitions)
             for part in partitions:
+                if saved.get(part.partition, 0) > ends[part]:
+                    # the topic is shorter than the saved progress: it was recreated (the stand restarted,
+                    # the database stayed), so every event in it is new; replay is safe, one assignment per release_id
+                    log(
+                        "coordinator.progress_reset",
+                        partition=part.partition,
+                        saved=saved[part.partition],
+                        end=ends[part],
+                    )
+                    async with db.connection() as conn:
+                        await conn.execute(
+                            "UPDATE seat_progress SET next_offset = 0 WHERE partition = %s", (part.partition,)
+                        )
+                    saved[part.partition] = 0
                 consumer.seek(part, saved.get(part.partition, 0))
             while not self.stop.is_set() and self.role.held:
                 batch = await consumer.getmany(timeout_ms=300, max_records=1)

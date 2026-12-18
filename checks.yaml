@@ -81,5 +81,58 @@ dpc:
     ray-worker: ray-worker
     ray-worker-extra: ray-worker-extra
 
-# Steps of the end-to-end scenario (PLAN.md, section 1) are added together with the features.
-scenario: []
+# End-to-end scenario a visitor (alias `reader` = demo user visitor1, id u-visitor1) enrolls, the
+# turnstile pass of the same member goes through the DPC queue and the pool, the enrollment is cancelled so the run
+# can be repeated. Steps with a waiting list, offer and WebSocket (2-4 of the plan) are checked by `make verify-stack`
+# (test_stack_seats.py, test_stack_paired.py): they need two users and a timer, which this single-user script lacks.
+scenario:
+  - name: web-enroll
+    part: web
+    user: reader
+    method: POST
+    path: /v1/enrollments
+    body:
+      class_id: class-yoga
+    idempotent: true
+    status: 201
+    save: enrollment
+  - name: web-enrolled
+    part: web
+    user: reader
+    method: GET
+    path: "/v1/enrollments/{enrollment}"
+    status: 200
+    expect:
+      id: "{enrollment}"
+      status: enrolled
+  - name: dpc-entry
+    part: dpc
+    method: POST
+    path: /v1/entries
+    body:
+      entry_id: "{enrollment}"
+      member_id: u-visitor1
+      club_id: club-center
+      event_time: "2026-12-18T10:00:00.000Z"
+      direction: in
+    idempotent: true
+    status: 202
+    save: entry
+  - name: dpc-entry-done
+    part: dpc
+    method: GET
+    path: "/v1/entries/{entry}"
+    status: 200
+    expect:
+      id: "{entry}"
+      state: done
+    wait: 60
+  - name: web-cancel
+    part: web
+    user: reader
+    method: POST
+    path: "/v1/enrollments/{enrollment}/cancel"
+    status: 200
+    expect:
+      id: "{enrollment}"
+      status: cancelled
