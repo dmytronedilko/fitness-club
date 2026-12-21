@@ -25,7 +25,10 @@ FINAL = {"done", "rejected", "failed"}
 class Stand:
     def __init__(self) -> None:
         self.db = psycopg.connect(DB, autocommit=True)
-        self.http = httpx.Client(base_url=API, headers=AUTH, timeout=30)
+        # no kept-alive connections: 40 test threads share this client, and a reused idle one can be closed under them
+        self.http = httpx.Client(
+            base_url=API, headers=AUTH, timeout=30, limits=httpx.Limits(max_keepalive_connections=0)
+        )
         self.tag = f"t-{uuid.uuid4().hex[:10]}"
         self.n = 0
         self.accepted: list[str] = []
