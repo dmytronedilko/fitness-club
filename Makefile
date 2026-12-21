@@ -20,8 +20,12 @@ migrate:
 seed: migrate
 	$(COMPOSE) --profile core exec -T postgres psql -U app -c "SELECT login, role FROM app_user ORDER BY login"
 
+# Kafka keeps no volume, so after `down` its topics are empty again; the checkpoint of the stream job (volume `data`)
+# would still remember the old offsets and the old watermark, and the next start would drop new events as late.
 down:
 	$(COMPOSE) $(EVERY_PROFILE) down
+	-$(COMPOSE) --profile stream run --rm --no-deps --entrypoint rm stream -rf /data/checkpoints/stream
+	-$(COMPOSE) --profile stream down --remove-orphans
 
 verify: verify-static verify-stack
 	@echo "verify: ok"
