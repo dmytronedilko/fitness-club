@@ -13,13 +13,18 @@ from . import coordinator, effects, entries, forecast, panel, reports
 
 
 async def fail_interrupted() -> None:
-    """The queue lives in memory. What a previous process left unfinished will never be processed."""
+    """The queue lives in memory. What a previous process of THIS instance left unfinished will never be processed.
+
+    Requests of another instance (`accepted_by`) are in its memory and are not touched; rows without an owner come
+    from a version that did not record it.
+    """
     try:
         async with db.connection() as conn:
             cursor = await conn.execute(
                 """UPDATE entry_request
                       SET state = 'failed', reason = 'service-restarted', finished_at = clock_timestamp()
-                    WHERE state IN ('queued', 'processing')"""
+                    WHERE state IN ('queued', 'processing') AND (accepted_by = %s OR accepted_by IS NULL)""",
+                (config.INSTANCE,),
             )
         if cursor.rowcount:
             log("compute.interrupted_requests", count=cursor.rowcount)

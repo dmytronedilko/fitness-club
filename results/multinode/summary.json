@@ -1,12 +1,12 @@
 {
   "environment": {
-    "measured_at_utc": "2026-12-18T06:27:23+00:00",
+    "measured_at_utc": "2026-12-21T17:34:29+00:00",
     "host": "Darwin arm64, 10 logical CPUs",
     "docker": "Docker 29.8.2, VM with 10 CPUs, 7.7 GiB",
     "host_load_average": [
-      1.6,
-      2.0,
-      2.6
+      3.0,
+      3.1,
+      3.3
     ],
     "other_running_containers": 3
   },
@@ -15,78 +15,184 @@
     "swarm-n2 Ready"
   ],
   "rolling_update": {
-    "requests": 6494,
-    "duration_s": 54.3,
-    "ok": 3967,
-    "expected_domain_rejections": 2527,
+    "requests": 3460,
+    "duration_s": 27.2,
+    "ok": 2450,
+    "expected_domain_rejections": 1010,
     "technical_errors": 0,
     "technical_error_share_percent": 0.0,
     "technical_by_kind": {},
     "versions_seen": {
-      "dev": 6494
+      "dev": 3460
     },
     "latency_ms": {
-      "p50": 6.3,
-      "p99": 24.3,
-      "max": 87.4
+      "p50": 6.5,
+      "p99": 26.2,
+      "max": 58.1
     },
     "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests",
-    "rolling_update_s": 42.3,
+    "rolling_update_s": 15.2,
     "image_of_service_after": "swarm-registry:5000/fitclub:v2",
     "passed": true
   },
   "node_failure": {
     "owner_before": {
       "owner": "coordinator-1",
-      "generation": 28,
+      "generation": 54,
       "node": "swarm-n2"
     },
-    "node_stopped_at_offset_s": 4.0,
+    "ray_running_before_stop": {
+      "by_node_ip": {
+        "10.0.1.8": 3,
+        "unknown": 3,
+        "10.0.1.14": 2
+      },
+      "on_swarm_n2": 0
+    },
+    "node_stopped_at_offset_s": 3.5,
     "takeover": {
       "owner": "coordinator-2",
-      "generation": 30,
-      "seconds": 5.5
+      "generation": 56,
+      "seconds": 4.8
     },
-    "lab3": {
-      "passes": 270,
-      "accepted": 270,
-      "answers": {
-        "202": 270
-      },
-      "states": {
-        "done": 270
-      },
-      "inside": 270,
-      "ledger_rows": 270,
-      "visits_debited": 270,
-      "effects": 270,
-      "settled_after_s": 0.0,
-      "exactly_once": true
-    },
-    "lab6_history_check": {
-      "operations": 2565,
-      "ok": true,
-      "violations": []
+    "states_while_node_is_down": {
+      "done": 94,
+      "processing": 1,
+      "queued": 7
     },
     "web_during_node_loss": {
-      "requests": 5994,
-      "duration_s": 46.3,
-      "ok": 5184,
-      "expected_domain_rejections": 810,
-      "technical_errors": 0,
-      "technical_error_share_percent": 0.0,
-      "technical_by_kind": {},
+      "requests": 1058,
+      "duration_s": 14.1,
+      "ok": 1050,
+      "expected_domain_rejections": 0,
+      "technical_errors": 8,
+      "technical_error_share_percent": 0.756,
+      "technical_by_kind": {
+        "technical-502": 3,
+        "technical-503": 5
+      },
       "versions_seen": {
-        "dev": 5994
+        "dev": 1055,
+        "none": 3
       },
       "latency_ms": {
-        "p50": 5.5,
-        "p99": 46.9,
-        "max": 1513.3
+        "p50": 9.9,
+        "p99": 1509.8,
+        "max": 3514.2
       },
       "rule": "technical = 5xx, refused/reset connection or timeout; expected = 409/422/429 (domain); limit 0.5 % of all requests"
     },
-    "services_converged_after_node_start_s": 13.6,
+    "services_converged_after_node_start_s": 22.1,
+    "lab3": {
+      "passes": 270,
+      "accepted": 102,
+      "accepted_by_node": {
+        "n1": 51,
+        "n2": 51
+      },
+      "answers": {
+        "500": 2,
+        "202": 102,
+        "429": 166
+      },
+      "resent_to_the_other_node": 0,
+      "resent_answers": {},
+      "states_at_the_end": {
+        "done": 95,
+        "failed": 7
+      },
+      "failed_by_instance": {
+        "compute-1": 7
+      },
+      "failed_reasons": {
+        "service-restarted": 7
+      },
+      "inside": 95,
+      "ledger_rows": 95,
+      "visits_debited": 95,
+      "effects": 95,
+      "settled_after_node_start_s": 0.0,
+      "ray_retried_tasks": 1,
+      "exactly_once": true
+    },
+    "lab6_history_check": {
+      "operations": 1641,
+      "ok": true,
+      "violations": []
+    },
+    "passed": true
+  },
+  "manager_node_loss": {
+    "counts_before": {
+      "enrollments": 1618,
+      "entry_requests": 102,
+      "visit_ledger": 95
+    },
+    "probes_while_down": [
+      {
+        "t": 0.4,
+        "web_n2_ready": 503,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 3.5,
+        "web_n2_ready": 0,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 7.5,
+        "web_n2_ready": 0,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 10.5,
+        "web_n2_ready": 0,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 13.6,
+        "web_n2_ready": 0,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 16.6,
+        "web_n2_ready": 0,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 19.7,
+        "web_n2_ready": 504,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 21.7,
+        "web_n2_ready": 504,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      },
+      {
+        "t": 23.8,
+        "web_n2_ready": 504,
+        "dpc_n2_health": 200,
+        "dpc_n2_forecast_needs_db": 503
+      }
+    ],
+    "swarm_control_on_n2": "Error response from daemon: This node is not a swarm manager. Worker nodes can't be used to view or modify cluster state. Please run this command on a manager node or promote the current node to a man",
+    "web_and_dpc_healthy_after_start_s": 14.3,
+    "services_converged_after_start_s": 27.9,
+    "counts_after": {
+      "enrollments": 1618,
+      "entry_requests": 102,
+      "visit_ledger": 95
+    },
+    "data_survived": true,
     "passed": true
   },
   "passed": true

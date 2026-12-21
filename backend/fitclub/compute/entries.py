@@ -189,9 +189,9 @@ class Turnstile:
                             return known
                         raise Problem(409, "idempotency-key-reuse", "This Idempotency-Key was used with another body")
                 await conn.execute(
-                    """INSERT INTO entry_request (entry_id, member_id, club_id, direction, event_time)
-                       VALUES (%s, %s, %s, %s, %s)""",
-                    (body.entry_id, body.member_id, body.club_id, body.direction, body.event_time),
+                    """INSERT INTO entry_request (entry_id, member_id, club_id, direction, event_time, accepted_by)
+                       VALUES (%s, %s, %s, %s, %s, %s)""",
+                    (body.entry_id, body.member_id, body.club_id, body.direction, body.event_time, config.INSTANCE),
                 )
             # committed: from here the workers may see the request
             self.timings.accepted(body.entry_id, arrived)

@@ -23,6 +23,7 @@ docker compose --profile core run --rm migrate sh /migrate/migrate.sh --list
 | 013 | `seat_generation`, `seat_assignment`, `seat_history`, `seat_progress`, `seat_clock` (DPC); `applied_assignment` (Web); види `assignable_queue`, `class_guard` | DPC, Web |
 | 014 | `enrollment.seats`, `enrollment.partner_user_id` (expand: лише додає, без NOT NULL) | Web |
 | 015 | `enrollment.seats NOT NULL DEFAULT 1` (contract; відмовляє, якщо лишились NULL) | Web |
+| 016 | `entry_request.accepted_by` — який екземпляр `compute` тримає запит у черзі (лише додає) | DPC |
 
 Демологіни: `visitor1` / `visitor-pass`, `visitor2` / `visitor-pass`, `trainer1` / `trainer-pass`.
 Початок тренувань у сиді рахується від моменту створення бази (через 30–32 дні).

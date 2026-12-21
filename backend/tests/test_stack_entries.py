@@ -282,3 +282,41 @@ def test_metrics_name_the_intervals_and_count_the_queue(stand):
     text = httpx.get(f"{API}/metrics/prom").text
     assert "queue_length " in text
     assert text.count("\nin_flight ") == 1
+
+
+def test_a_restart_fails_only_the_requests_of_its_own_instance(stand, monkeypatch):
+    """Two replicas keep their queues in memory: a restart of one must not fail the requests of the other."""
+    import asyncio
+
+    from fitclub.compute import app as compute_app
+    from fitclub.platform import config, db
+
+    monkeypatch.setattr(config, "DATABASE_URL", DB)  # the unit-test environment points the application at no database
+    club, member = stand.club(), stand.member()
+    owners = {"own": config.INSTANCE, "other": f"{stand.tag}-other-instance", "legacy": None}
+    for name, owner in owners.items():
+        stand.db.execute(
+            "INSERT INTO entry_request (entry_id, member_id, club_id, direction, event_time, accepted_by) "
+            "VALUES (%s, %s, %s, 'in', now(), %s)",
+            (f"{stand.tag}-{name}", member, club, owner),
+        )
+
+    async def restart() -> None:
+        await db.open_pool(size=2, min_size=1)
+        try:
+            await compute_app.fail_interrupted()
+        finally:
+            await db.close_pool()
+
+    asyncio.run(restart())
+    states = {
+        name: stand.db.execute(
+            "SELECT state FROM entry_request WHERE entry_id = %s", (f"{stand.tag}-{name}",)
+        ).fetchone()[0]
+        for name in owners
+    }
+    assert states == {"own": "failed", "other": "queued", "legacy": "failed"}
+    stand.db.execute(
+        "UPDATE entry_request SET state = 'failed', reason = 'test', finished_at = now() WHERE entry_id LIKE %s",
+        (stand.tag + "-%",),
+    )

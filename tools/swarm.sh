@@ -6,7 +6,7 @@
 #   tools/swarm.sh status  # nodes and services
 #   tools/swarm.sh down    # remove the stack, the nodes, the registry and their volumes
 #
-# Published on the host: web http://localhost:18080, DPC API http://localhost:18000, Postgres localhost:15432 (for the
+# Published on the host: web http://localhost:18080 (node 2: 18081), DPC API http://localhost:18000 (node 2: 18001), Postgres localhost:15432 (for the
 # experiments only). The secrets are random and kept in .swarm/ (ignored by git).
 # Stop the compose stand first (`make down`): both do not fit into the memory of the VM.
 set -eu
@@ -34,7 +34,7 @@ up() {
   docker run -d --name $REG --network $NET -p 5001:5000 registry:2 >/dev/null 2>&1 || docker start $REG >/dev/null
   docker run -d --privileged --name $N1 --hostname $N1 --network $NET -p 18080:8080 -p 18000:8000 -p 15432:15432 \
     docker:dind --insecure-registry=$REGISTRY_IN >/dev/null 2>&1 || docker start $N1 >/dev/null
-  docker run -d --privileged --name $N2 --hostname $N2 --network $NET docker:dind --insecure-registry=$REGISTRY_IN \
+  docker run -d --privileged --name $N2 --hostname $N2 --network $NET -p 18081:8080 -p 18001:8000 docker:dind --insecure-registry=$REGISTRY_IN \
     >/dev/null 2>&1 || docker start $N2 >/dev/null
   wait_docker $N1; wait_docker $N2
   docker exec $N1 mkdir -p /work; docker exec $N2 mkdir -p /work
