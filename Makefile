@@ -57,6 +57,8 @@ verify-stack:
 	@# DPC lab 3: the same stand with the passes processed in Ray, then back to the default execution
 	EXECUTION=ray $(COMPOSE) --profile core --profile rt --profile ray up -d compute
 	@until curl -sf http://localhost:8000/health >/dev/null; do sleep 1; done
+	@# the first connection to a cold Ray cluster takes longer than a test waits: let the compute connect first
+	@until $(COMPOSE) logs compute 2>&1 | grep -q ray.connected; do sleep 2; done
 	cd backend && uv run --frozen pytest -v -m "stack and ray"; status=$$?; \
 	  $(COMPOSE) --profile core --profile rt --profile ray up -d compute; exit $$status
 	@# DPC labs 4 and 5: Spark and the stream job; the Ray nodes are stopped first, the machine has no room for both

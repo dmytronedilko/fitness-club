@@ -159,6 +159,7 @@ class RayEngine:
         while True:
             try:
                 self._executor.connect()
+                log("ray.connected", waited_s=round(time.monotonic() - began, 1))
                 return True
             except Exception as exc:  # noqa: BLE001
                 log("ray.connect_failed", error=type(exc).__name__)
