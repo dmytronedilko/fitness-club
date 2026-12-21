@@ -203,19 +203,23 @@ def test_an_event_is_a_cloudevents_message_with_a_stable_id(stand):
 
 
 def test_two_publishers_never_take_the_same_row(stand):
-    """FOR UPDATE SKIP LOCKED: a row locked by one transaction is skipped by the other."""
+    """FOR UPDATE SKIP LOCKED: a row locked by one transaction is skipped by the other.
+
+    The rows are marked published, so that the running publisher does not take them while the test holds its locks;
+    the predicate of the query differs from the publisher's only in this condition.
+    """
     ids = [str(uuid.uuid4()) for _ in range(4)]
     for number, event_id in enumerate(ids):
         stand.db.execute(
             """INSERT INTO outbox (id, topic, message_key, type, entity_id, entity_version, envelope, published_at)
-               VALUES (%s, 'domain-events', %s, 'x.test', %s, 1, '{}', NULL)""",
+               VALUES (%s, 'domain-events', %s, 'x.test', %s, 1, '{}', now())""",
             (event_id, f"{stand.tag}-k{number}", f"{stand.tag}-k{number}"),
         )
     try:
         first = psycopg.connect(DB)
         second = psycopg.connect(DB)
         take = (
-            "SELECT id FROM outbox WHERE entity_id LIKE %s AND published_at IS NULL ORDER BY seq LIMIT 2 "
+            "SELECT id FROM outbox WHERE entity_id LIKE %s AND published_at IS NOT NULL ORDER BY seq LIMIT 2 "
             "FOR UPDATE SKIP LOCKED"
         )
         one = {row[0] for row in first.execute(take, (stand.tag + "-k%",)).fetchall()}
